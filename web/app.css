@@ -1,0 +1,142 @@
+/* Sentetik Veri Atölyesi
+   Düzen: solda ayar formu (tarif), sağda sonuç: özet + indir, sekmeler (önizleme, ilişkiler, eğilim,
+   doğrulama, cevap anahtarı, veri sözlüğü). Tasarım sistemi Measure Sieve, Kıyas ve Sorgu Haritası ile ortaktır. */
+:root {
+  --bg: #EDF2F4; --surface: #FFFFFF; --sunken: #E2EAEE; --ink: #14262F; --muted: #526771; --line: #CAD6DC;
+  --accent: #0B6478; --accent-ink: #FFFFFF; --accent-soft: #E3F1F3;
+  --high: #B5390D; --mid: #8A5A0B; --ok: #0B726D; --kir: #FFF1B8; --code: #F3F7F8;
+  --f-display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0E1A20; --surface: #16262E; --sunken: #1E323C; --ink: #E5EFF2; --muted: #9BB0BA; --line: #2D444F;
+  --accent: #58C3D3; --accent-ink: #06232A; --accent-soft: #143843;
+  --high: #F4825A; --mid: #E3AE48; --ok: #3CC2B8; --kir: #4A3D10; --code: #101E25; color-scheme: dark;
+} }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--f-body); margin: 0 }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; display: grid; gap: 24px }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0 }
+button, select, input { font: inherit; color: inherit }
+button, select { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+a { color: var(--accent) }
+.muted { color: var(--muted) } .m0 { margin: 0 } .fs13 { font-size: 13px } .fs125 { font-size: 12.5px } .fs16 { font-size: 16px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+.bar { display: flex; justify-content: flex-end; gap: 16px; font-size: 13.5px; flex-wrap: wrap }
+.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font-weight: 500 }
+.top h1 { font-size: clamp(32px, 4.6vw, 48px); font-weight: 700; line-height: 1.04; letter-spacing: -.02em }
+.lead { color: var(--muted); max-width: 78ch; margin: 10px 0 0 }
+.sonucaGit { display: none; margin-top: 10px; font-weight: 600; font-size: 14px }
+@media (max-width: 960px) { .sonucaGit:not([hidden]) { display: inline-block } }
+.grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 24px; align-items: start }
+
+/* ayar formu */
+.ayar { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0 }
+legend { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 0; margin-bottom: 6px }
+fieldset.iki { grid-template-columns: 1fr 1fr; align-items: end }
+fieldset.iki legend { grid-column: 1 / -1 }
+label { display: grid; gap: 3px; font-size: 13.5px; min-width: 0 }
+input[type=number], input[type=date], select { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 6px 8px; width: 100%; min-width: 0 }
+.kartlar { display: grid; gap: 6px }
+.kart { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 5px; padding: 8px 10px; display: grid; gap: 1px }
+.kart b { font: 600 15px/1.2 var(--f-display) }
+.kart span { font-size: 12.5px; color: var(--muted) }
+.kart[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent) }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; max-width: 100%; flex-wrap: wrap; justify-self: start }
+.segb { border: 0; background: var(--surface); padding: 6px 11px; font-size: 13.5px; font-weight: 500; display: grid; line-height: 1.25; text-align: left }
+.segb small { font-size: 11px; color: var(--muted); font-weight: 400 }
+.segb + .segb { border-left: 1px solid var(--line) }
+.segb[aria-checked="true"], .segb[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600 }
+.ozel { grid-template-columns: auto 1fr; align-items: center; gap: 8px }
+.ozelAyar { display: grid; gap: 8px }
+.birim { display: flex; align-items: center; gap: 6px }
+.birim i { font-style: normal; color: var(--muted); min-width: 1.5em; font-size: 13px }
+.cb { display: flex; flex-wrap: wrap; gap: 4px 14px }
+.cb label { display: flex; align-items: center; gap: 5px; font-size: 13.5px }
+.dlist { margin-top: 4px; align-items: center }
+.turler summary { cursor: pointer; font-size: 13.5px; font-weight: 500 }
+.turler .cb { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px }
+.eylem { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -14px; background: var(--surface); padding: 10px 0 12px; margin-bottom: -12px; border-top: 1px solid var(--line); z-index: 2 }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 8px 13px; font-weight: 500; font-size: 14px }
+.btn:hover { border-color: var(--accent); color: var(--accent) }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+.btn.primary:hover { color: var(--accent-ink); filter: brightness(1.08) }
+.btn:disabled { opacity: .6; cursor: progress }
+.ilerleme { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden }
+.dolu { height: 100%; width: 0; background: var(--accent); transition: width .2s }
+.hata { border-left: 3px solid var(--high); padding: 6px 10px; background: var(--code); margin: 0; font-size: 14px }
+
+/* sonuç */
+.sonuc { display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.sonuc .bas { display: flex; justify-content: space-between; gap: 12px 20px; align-items: start; flex-wrap: wrap }
+.sonuc h2 { font-size: clamp(22px, 2.8vw, 30px); font-weight: 500; line-height: 1.18 }
+.indir { display: grid; gap: 4px; justify-items: end }
+.tabs { display: flex; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 3px; gap: 2px; overflow-x: auto; justify-self: start; max-width: 100%; scrollbar-width: thin }
+.tab { border: 0; background: transparent; border-radius: 3px; padding: 7px 12px; font-weight: 500; font-size: 14px; white-space: nowrap }
+.tab b { font-weight: 600; margin-left: 4px; color: var(--mid) }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg) }
+.tab[aria-selected="true"] b { color: inherit; opacity: .8 }
+.panel { display: grid; gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.arac { display: flex; gap: 10px 16px; align-items: end; flex-wrap: wrap }
+.arac label { grid-template-columns: auto auto; align-items: center; gap: 8px }
+.tablo { overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; max-height: 64vh }
+.tablo.dar { max-height: none }
+table { border-collapse: collapse; font-size: 13px; width: max-content; min-width: 100% }
+th, td { padding: 5px 9px; border-bottom: 1px solid var(--sunken); text-align: left; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis }
+.tablo.dar td { white-space: normal }
+thead th { position: sticky; top: 0; background: var(--sunken); font-weight: 600; z-index: 1 }
+th i { font-style: normal; font-size: 10.5px; color: var(--accent); font-weight: 600 }
+td.say { text-align: right; font-variant-numeric: tabular-nums }
+td.no { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums }
+td.kir { background: var(--kir) }
+tr.kopya td { background: color-mix(in srgb, var(--mid) 16%, transparent) }
+.nul { color: var(--muted); font-size: 11.5px }
+.sp { color: var(--high); font-weight: 700 }
+.durum { font-size: 12px; font-weight: 600; border-radius: 3px; padding: 1px 7px; color: #fff; background: var(--ok) }
+.durum.bak { background: var(--mid) }
+@media (prefers-color-scheme: dark) { .durum { color: #0E1A20 } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 3px 10px; font-size: 13px }
+.chip b { color: var(--mid); margin-left: 3px }
+.chip.on { border-color: var(--accent); background: var(--accent-soft) }
+.md { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; max-height: 66vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--f-mono); margin: 0 }
+.erbox, .egbox { overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px }
+.er, .eg { display: block; font-family: var(--f-body) }
+.eg { width: 100%; height: auto; min-width: 560px }
+.erk rect { fill: var(--surface); stroke: #9fb3bc }
+.erk .erb { fill: var(--accent-soft); stroke: none }
+.ert { font-weight: 600; font-size: 13px; fill: var(--ink) }
+.erk text { font-size: 12px; fill: var(--ink) }
+.erk text.pk { font-weight: 700 }
+.erk text.fkt { fill: var(--accent) }
+.erk text.tur { fill: var(--muted); font-size: 10.5px }
+.fk { fill: none; stroke: var(--accent); stroke-width: 1.3; opacity: .7 }
+.okb { fill: var(--accent) }
+.izg { stroke: var(--sunken) }
+.eks { font-size: 10.5px; fill: var(--muted) }
+.cizgi { fill: none; stroke: var(--accent); stroke-width: 2.2 }
+.nk { fill: var(--accent) }
+
+footer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted) }
+footer p { flex-basis: 100% }
+@media (max-width: 960px) {
+  .grid { grid-template-columns: minmax(0, 1fr) }
+  .ayar { position: static; max-height: none }
+}
+@media (max-width: 640px) {
+  .wrap { gap: 18px; padding-top: 14px }
+  .tab { padding: 6px 9px; font-size: 13.5px }
+  .indir { justify-items: start }
+  .turler .cb { grid-template-columns: 1fr }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+/* doğrulama tabloları telefonda taşmasın: ad sütunu kırılır, sayılar görünür kalır */
+.tablo.dar table { width: 100%; min-width: 0 }
+.tablo.dar td:first-child, .tablo.dar th:first-child { white-space: normal; overflow-wrap: anywhere }
+.tablo.dar td.say, .tablo.dar th { white-space: nowrap }
+.durum { white-space: nowrap }

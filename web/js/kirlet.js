@@ -1,0 +1,152 @@
+// Kirli sürüm ve cevap anahtarı. Temiz tablolar değişmez; kopyası üzerinde hata eklenir.
+// Her hata anahtara bir satır olarak yazılır: kirli dosyadaki satır numarası, birincil anahtar, sütun,
+// hata türü, temiz değer, kirli değer. Bir hücreye en çok bir hata eklenir; bu sayede anahtar uygulanınca
+// (hücre temiz değere döner, kopya satırlar silinir) veri birebir temiz sürüme döner. Bu bir testle doğrulanır.
+
+export const TURLER = ['yinelenen', 'yakinKopya', 'bosluk', 'buyukKucuk', 'karakter', 'ilYazim', 'tarihBicimi', 'sayiMetin', 'eksik', 'aykiri', 'yetim', 'tarihMantik'];
+export const ORAN = { hafif: 0.003, orta: 0.01, agir: 0.03 };
+const SATIR_ORAN = { hafif: 0.002, orta: 0.006, agir: 0.015 };
+const ANAHTAR_SINIR = 200000;
+
+// UTF-8 baytlarını Windows-1252 gibi okumak: "ü" → "Ã¼", "ş" → "ÅŸ"
+const CP1252 = { 0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ', 0x89: '‰', 0x8A: 'Š', 0x8B: '‹', 0x8C: 'Œ', 0x8E: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9A: 'š', 0x9B: '›', 0x9C: 'œ', 0x9E: 'ž', 0x9F: 'Ÿ' };
+const enc = new TextEncoder();
+export function mojibake(s) { let o = ''; for (const b of enc.encode(s)) o += b < 0x80 ? String.fromCharCode(b) : (CP1252[b] || String.fromCharCode(b)); return o; }
+const ASCII = { 'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'â': 'a', 'Â': 'A' };
+const asciile = s => s.replace(/[çğıöşüÇĞİÖŞÜâÂ]/g, c => ASCII[c]);
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const TR_UST = s => s.replace(/i/g, 'İ').replace(/ı/g, 'I').toUpperCase();
+const TR_ALT = s => s.replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase();
+const IL_SUTUN = /(^il$|_ili$|^calisma_ili$)/;
+
+function uygun(tur, c, t) {
+  if (c.pk) return false;
+  switch (tur) {
+    case 'bosluk': case 'buyukKucuk': return c.tur === 'text' && !c.fk && !/(_no|_kodu|^lokasyon$|^sicil_no$)$/.test(c.ad);
+    case 'karakter': return c.tur === 'text' && !c.fk && !/e_posta|_no$|_kodu$/.test(c.ad);
+    case 'ilYazim': return c.tur === 'text' && IL_SUTUN.test(c.ad);
+    case 'tarihBicimi': return (c.tur === 'date' || c.tur === 'datetime') && !c.sonra;
+    case 'sayiMetin': return c.tur === 'dec';
+    case 'eksik': return !c.fk && c.tur !== 'bool';
+    case 'aykiri': return (c.tur === 'int' && /adet|adedi|dakika|desi|alan_m2/.test(c.ad)) || (c.tur === 'dec' && /fiyat|tutar|ucret|maliyet|puan/.test(c.ad));
+    case 'yetim': return !!c.fk && c.fk.split('.')[0] !== t.ad;
+    case 'tarihMantik': return !!c.sonra;
+    default: return false;
+  }
+}
+
+export function kirlet(tablolar, ayar, rng) {
+  const turler = new Set((ayar.turler && ayar.turler.length ? ayar.turler : TURLER).filter(x => TURLER.includes(x)));
+  const oran = ORAN[ayar.duzey] || ORAN.hafif, sOran = SATIR_ORAN[ayar.duzey] || SATIR_ORAN.hafif;
+  const anahtar = [], ozet = Object.fromEntries(TURLER.map(t => [t, 0]));
+  const T = Object.fromEntries(tablolar.map(t => [t.ad, t]));
+  const kirli = [];
+  for (const t of tablolar) {
+    const r = rng.alt(t.ad);
+    // satır nesneleri: { v: değerler, kopya: null | {tur, asil} }
+    const satirlar = t.satirlar.map(v => ({ v: v.slice(), kopya: null }));
+    const pkI = t.sutunlar.findIndex(c => c.pk);
+    const ekle = (so, ci, tur, kirliDeger, not) => {
+      if (anahtar.length >= ANAHTAR_SINIR) return false;
+      anahtar.push({ tablo: t.ad, so, pk: pkI >= 0 ? so.v[pkI] : null, sutun: t.sutunlar[ci].ad, ci, tur, temiz: so.v[ci], kirli: kirliDeger, not: not || '' });
+      so.v[ci] = kirliDeger; ozet[tur]++; return true;
+    };
+    const kilitli = new Map();
+    const al = (ri, ci) => { const k = ri * 1000 + ci; if (kilitli.has(k)) return false; kilitli.set(k, 1); return true; };
+    const n = satirlar.length; if (!n) { kirli.push({ ...t, satirlar: [] }); continue; }
+    const kac = () => Math.max(0, Math.round(n * oran * r.float(0.7, 1.3)));
+    t.sutunlar.forEach((c, ci) => {
+      for (const tur of turler) {
+        if (tur === 'yinelenen' || tur === 'yakinKopya' || !uygun(tur, c, t)) continue;
+        const m = Math.min(n, kac() || (r.chance(oran * n) ? 1 : 0));
+        for (let j = 0; j < m; j++) {
+          const ri = r.int(0, n - 1), so = satirlar[ri], v = so.v[ci];
+          if (v == null || v === '') continue;
+          if (tur === 'tarihMantik') {
+            const oi = t.sutunlar.findIndex(x => x.ad === c.sonra); const ov = so.v[oi];
+            if (ov == null || !al(ri, ci) || !al(ri, oi)) continue;
+            const d = new Date(String(ov).replace(' ', 'T') + 'Z'); d.setUTCDate(d.getUTCDate() - r.int(1, 10));
+            const yeni = c.tur === 'datetime' ? d.toISOString().slice(0, 19).replace('T', ' ') : d.toISOString().slice(0, 10);
+            ekle(so, ci, tur, yeni, `${c.ad} < ${c.sonra}`); continue;
+          }
+          if (!al(ri, ci)) continue;
+          let yeni = null, not = '';
+          switch (tur) {
+            case 'bosluk': yeni = r.pick([' ' + v, v + ' ', '  ' + v + ' ', v.replace(' ', '  ')]); if (yeni === v) yeni = v + ' '; break;
+            case 'buyukKucuk': yeni = r.pick([TR_UST, TR_ALT, asciile_ust])(v); if (yeni === v) yeni = TR_ALT(v) === v ? TR_UST(v) : TR_ALT(v); break;
+            case 'karakter': if (!/[çğıöşüÇĞİÖŞÜ]/.test(v)) { kilitli.delete(ri * 1000 + ci); continue; } yeni = mojibake(v); break;
+            case 'ilYazim': { const a = asciile(v); yeni = a !== v && r.chance(0.6) ? a : v.length > 4 ? v.slice(0, 2) + v.slice(3) : v + 'n'; break; }
+            case 'tarihBicimi': yeni = tarihBicim(v, c.tur, r); break;
+            case 'sayiMetin': yeni = sayiBicim(v, r); break;
+            case 'eksik': yeni = r.pick([null, '', '-', 'yok', 'NULL', 'N/A']); not = yeni == null ? 'NULL' : `"${yeni}"`; break;
+            case 'aykiri':
+              if (c.tur === 'int') { yeni = r.pick([9999, 0, -v || -1, v * 100]); }
+              else { yeni = r.pick([-v, Math.round(v * 100 * 100) / 100, 0.01]); }
+              if (yeni === v) yeni = 9999;
+              break;
+            case 'yetim': { const [ft, fc] = c.fk.split('.'); const F = T[ft]; const fi = F.sutunlar.findIndex(x => x.ad === fc); yeni = typeof v === 'number' ? 900000000 + r.int(1, 99999999) : `X${r.int(100, 999)}`; not = `${ft}.${fc} içinde yok`; void fi; break; }
+          }
+          if (yeni === v) { kilitli.delete(ri * 1000 + ci); continue; }
+          ekle(so, ci, tur, yeni, not);
+        }
+      }
+    });
+    // satır düzeyi: tam kopya ve yakın kopya (yeni birincil anahtarla, metin biraz farklı)
+    const eklenen = [];
+    if (turler.has('yinelenen')) { const m = Math.round(n * sOran * r.float(0.7, 1.3)); for (let j = 0; j < m; j++) { const as = satirlar[r.int(0, n - 1)]; const kopya = { v: as.v.slice(), kopya: { tur: 'yinelenen', asil: as } }; eklenen.push(kopya); } }
+    const yakinUygun = pkI >= 0 && t.sutunlar[pkI].tur === 'int' && t.sutunlar.some(c => c.tur === 'text' && !c.fk && !c.pk);
+    if (turler.has('yakinKopya') && yakinUygun) {
+      let maxPk = 0; for (const so of satirlar) if (so.v[pkI] > maxPk) maxPk = so.v[pkI];
+      const ti = t.sutunlar.findIndex(c => c.tur === 'text' && !c.fk && !c.pk && !/_no$|_kodu$/.test(c.ad));
+      const m = Math.round(n * sOran * 0.5 * r.float(0.7, 1.3));
+      for (let j = 0; j < m; j++) {
+        const as = satirlar[r.int(0, n - 1)]; const v = as.v.slice(); v[pkI] = ++maxPk;
+        if (ti >= 0 && typeof v[ti] === 'string') v[ti] = r.chance(0.5) ? TR_UST(v[ti]) : v[ti] + ' ';
+        eklenen.push({ v, kopya: { tur: 'yakinKopya', asil: as } });
+      }
+    }
+    // kopyaları rastgele yerlere yerleştir
+    const son = satirlar.slice();
+    for (const k of eklenen) son.splice(r.int(0, son.length), 0, k);
+    const sira = new Map(son.map((so, i) => [so, i + 2])); // 1. satır başlık
+    for (const so of eklenen) {
+      ozet[so.kopya.tur]++;
+      if (anahtar.length < ANAHTAR_SINIR) anahtar.push({ tablo: t.ad, so, pk: pkI >= 0 ? so.v[pkI] : null, sutun: null, ci: -1, tur: so.kopya.tur, temiz: null, kirli: null, not: `asıl satır ${sira.get(so.kopya.asil)}` });
+    }
+    for (const a of anahtar) if (a.tablo === t.ad) a.satir = sira.get(a.so);
+    kirli.push({ ...t, satirlar: son.map(so => so.v), _nesne: son });
+  }
+  const sonAnahtar = anahtar.map(a => ({ satir: a.satir, tablo: a.tablo, pk: a.pk, sutun: a.sutun, tur: a.tur, temiz: a.temiz, kirli: a.kirli, not: a.not }));
+  for (const k of kirli) delete k._nesne;
+  return { tablolar: kirli, anahtar: sonAnahtar, ozet, toplam: sonAnahtar.length, sinirda: anahtar.length >= ANAHTAR_SINIR };
+}
+const asciile_ust = s => asciile(s).toUpperCase();
+
+function tarihBicim(v, tur, r) {
+  const y = v.slice(0, 4), a = v.slice(5, 7), g = v.slice(8, 10), sa = tur === 'datetime' ? v.slice(11, 16) : '';
+  const f = r.int(0, 3);
+  const t = f === 0 ? `${g}.${a}.${y}` : f === 1 ? `${a}/${g}/${y}` : f === 2 ? `${g}/${a}/${y}` : `${+g} ${AYLAR[+a - 1]} ${y}`;
+  return sa ? `${t} ${sa}` : t;
+}
+function sayiBicim(v, r) {
+  const f = r.int(0, 3), [tam, kes = '00'] = Math.abs(v).toFixed(2).split('.'), isa = v < 0 ? '-' : '';
+  const grup = (s, sep) => s.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  return f === 0 ? `${isa}${grup(tam, '.')},${kes}` : f === 1 ? `${isa}${grup(tam, ',')}.${kes}` : f === 2 ? `${isa}₺${grup(tam, '.')},${kes}` : `${isa}${tam},${kes.replace(/0$/, '')}`;
+}
+
+// Anahtarı kirli veriye uygula: hücreleri temiz değere döndür, kopya satırları sil (testte kullanılır)
+export function anahtarUygula(kirliTablolar, anahtar) {
+  const out = [];
+  for (const t of kirliTablolar) {
+    const rows = t.satirlar.map(v => v.slice());
+    const sil = new Set();
+    for (const a of anahtar) {
+      if (a.tablo !== t.ad) continue;
+      const i = a.satir - 2;
+      if (a.sutun == null) { sil.add(i); continue; }
+      const ci = t.sutunlar.findIndex(c => c.ad === a.sutun); rows[i][ci] = a.temiz;
+    }
+    out.push({ ...t, satirlar: rows.filter((_, i) => !sil.has(i)) });
+  }
+  return out;
+}

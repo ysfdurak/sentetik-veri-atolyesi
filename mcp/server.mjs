@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// Sentetik Veri Atölyesi MCP sunucusu (stdio, yerel). Web ile aynı çekirdeği kullanır; ağa çıkmaz.
+// Kullanım: node server.mjs <izinli klasör> [...]   (klasör verilmezse ev klasörü)
+// Tek yazan araç veri_uret'tir: izinli klasörün altında YENİ bir klasör açar, var olan klasöre yazmaz.
+import os from 'node:os';
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import JSZip from 'jszip';
+import { uret, SENARYOLAR, SINIR, tarifDuzelt, hedefSayi } from '../web/js/uret.js';
+import { dosyalar, sozlukMd } from '../web/js/paket.js';
+import { TURLER } from '../web/js/kirlet.js';
+import { DIYALEKTLER } from '../web/js/disa.js';
+import { turAdi } from '../web/js/i18n.js';
+
+const ROOTS = (process.argv.slice(2).filter(a => !a.startsWith('--')).length ? process.argv.slice(2).filter(a => !a.startsWith('--')) : [os.homedir()]).map(r => path.resolve(r));
+const inside = real => ROOTS.some(r => real === r || real.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+async function yeniKlasor(p) {
+  const abs = path.resolve(p); let ust;
+  try { ust = await fs.realpath(path.dirname(abs)); } catch { throw new Error(`Üst klasör yok / parent folder not found: ${path.dirname(abs)}`); }
+  if (!inside(ust)) throw new Error(`İzinli klasörlerin dışına yazılmaz / outside allowed folders: ${abs}. İzinli / allowed: ${ROOTS.join(', ')}`);
+  try { await fs.access(abs); throw new Error(`Hedef zaten var, üzerine yazılmaz / target exists: ${abs}`); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return abs;
+}
+const text = s => ({ content: [{ type: 'text', text: s }] });
+const TARIF = {
+  senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret, depo (depo operasyonu) ya da ik (insan kaynakları)'),
+  boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk ya da ana tablo satır sayısı (sipariş, toplama satırı, dönem başı çalışan)'),
+  bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem başlangıcı YYYY-AA-GG (2020-2027)'),
+  bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem bitişi YYYY-AA-GG'),
+  tohum: z.number().int().min(0).optional().describe('Aynı tohum aynı veriyi verir; varsayılan 2026'),
+  mevsim: z.union([z.literal(0), z.literal(1), z.literal(1.5)]).optional().describe('Mevsimsellik: 0 yok, 1 normal, 1.5 güçlü'),
+  ayar: z.record(z.string(), z.number()).optional().describe('Senaryo ayarları (senaryolari_listele çıktısındaki kimliklerle), ör. { "iade": 10 }'),
+  kirlilik: z.enum(['yok', 'hafif', 'orta', 'agir']).optional().describe('Kirli sürüm düzeyi; varsayılan hafif'),
+  hata_turleri: z.array(z.enum(TURLER)).optional().describe('Yalnız bu hata türleri (boşsa hepsi)'),
+  dil: z.enum(['tr', 'en']).optional().describe('Sütun adları ve belge dili')
+};
+const tarifOf = a => tarifDuzelt({ senaryo: a.senaryo, boyut: a.boyut, bas: a.bas, bit: a.bit, tohum: a.tohum, mevsim: a.mevsim, ayar: a.ayar, kirlilik: { duzey: a.kirlilik, turler: a.hata_turleri }, dil: a.dil });
+const fmt = (h, v) => v == null ? '—' : h.tur === 'oran' ? (v * 100).toFixed(2) + '%' : (+v).toFixed(h.tur === 'sayi' && Number.isInteger(v) ? 0 : 2);
+function uretGuvenli(a) {
+  try { return uret(tarifOf(a), { sinir: SINIR.mcp }); }
+  catch (e) {
+    if (e.code === 'donemYil') throw new Error('Bayram tarihleri yalnız 2020-2027 için tanımlı / holiday dates only for 2020-2027.');
+    if (e.code === 'donem') throw new Error('Başlangıç bitişten sonra / start after end.');
+    if (e.code === 'tooLarge') throw new Error(`Çok büyük (en çok ${SINIR.mcp} satır) / too large.`);
+    throw e;
+  }
+}
+function ozetMetin(r, lang) {
+  const o = [];
+  o.push(`## ${r.tanim.ad[lang]} · ${r.tarif.bas} → ${r.tarif.bit} · ${lang === 'en' ? 'seed' : 'tohum'} ${r.tarif.tohum}`, '');
+  o.push(`${r.tablolar.length} ${lang === 'en' ? 'tables' : 'tablo'}, ${r.toplam} ${lang === 'en' ? 'rows' : 'satır'} (${r.sure} ms).`);
+  for (const t of r.tablolar) o.push(`- ${lang === 'en' ? t.en : t.ad}: ${t.satirlar.length}`);
+  o.push('', `### ${lang === 'en' ? 'Validation' : 'Doğrulama'}`);
+  for (const h of r.hedefler) o.push(`- ${h.ad[lang]}: ${lang === 'en' ? 'target' : 'hedef'} ${fmt(h, h.hedef)} · ${lang === 'en' ? 'actual' : 'gerçekleşen'} ${fmt(h, h.gercek)}`);
+  const ih = r.kontrol.filter(k => k.ihlal);
+  o.push(ih.length ? ih.map(k => `- ! ${k.ad[lang]}: ${k.ihlal}`).join('\n') : `- ${lang === 'en' ? 'All integrity checks passed' : 'Bütünlük kontrollerinin hepsi geçti'} (${r.kontrol.length})`);
+  if (r.kirli) { o.push('', `### ${lang === 'en' ? 'Dirty copy' : 'Kirli sürüm'}: ${r.kirli.toplam}`); for (const [k, v] of Object.entries(r.kirli.ozet)) if (v) o.push(`- ${turAdi(k, lang)}: ${v}`); }
+  return o.join('\n');
+}
+
+const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.1.0' }, {
+  instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
+});
+
+server.registerTool('senaryolari_listele', {
+  title: 'Senaryoları listele',
+  description: 'Üç senaryonun tabloları, boyut seçenekleri, varsayılan dönemi ve ayarları (kimlik, varsayılan, aralık); hata türleri ve SQL diyalektleri.',
+  inputSchema: { dil: z.enum(['tr', 'en']).optional() },
+  annotations: { readOnlyHint: true, openWorldHint: false }
+}, async a => {
+  const lang = a.dil || 'tr'; const o = [];
+  for (const { tanim: x } of Object.values(SENARYOLAR)) {
+    o.push(`## ${x.id}: ${x.ad[lang]}`, x.ozet[lang], `- ${lang === 'en' ? 'Tables' : 'Tablolar'}: ${x.tablolar().map(t => lang === 'en' ? t.en : t.ad).join(', ')}`,
+      `- ${lang === 'en' ? 'Size' : 'Boyut'} (${x.ana[lang]}): kucuk ${x.boyut.kucuk}, orta ${x.boyut.orta}, buyuk ${x.boyut.buyuk}`, `- ${lang === 'en' ? 'Default period' : 'Varsayılan dönem'}: ${x.donem.join(' → ')}`,
+      ...x.ayarlar.map(s => `- ayar.${s.id}: ${s[lang]} (${s.varsayilan}; ${s.min}–${s.max})`), '');
+  }
+  o.push(`${lang === 'en' ? 'Error types' : 'Hata türleri'}: ${TURLER.map(t => `${t} (${turAdi(t, lang)})`).join(', ')}`, `SQL: ${DIYALEKTLER.join(', ')}`);
+  return text(o.join('\n'));
+});
+
+server.registerTool('veri_onizle', {
+  title: 'Veriyi önizle',
+  description: 'Tarifle veriyi bellekte üretir (dosya yazmaz): tablo satır sayıları, hedef/gerçekleşen doğrulama, bütünlük kontrolleri, kirlilik özeti ve istenen tablonun ilk satırları.',
+  inputSchema: { ...TARIF, tablo: z.string().optional().describe('İlk satırları gösterilecek tablo'), satir: z.number().int().min(1).max(50).optional().describe('Kaç satır (varsayılan 10)'), kirli_goster: z.boolean().optional().describe('Kirli sürümün satırlarını göster') },
+  annotations: { readOnlyHint: true, openWorldHint: false }
+}, async a => {
+  const lang = a.dil || 'tr'; const r = uretGuvenli(a);
+  let o = ozetMetin(r, lang);
+  const tl = a.kirli_goster && r.kirli ? r.kirli.tablolar : r.tablolar;
+  const t = tl.find(x => x.ad === a.tablo || x.en === a.tablo) || tl.find(x => x.ad === SENARYOLAR[r.tarif.senaryo].tanim.ana.tablo);
+  const n = a.satir || 10;
+  o += `\n\n### ${lang === 'en' ? t.en : t.ad} (${lang === 'en' ? 'first' : 'ilk'} ${n})\n\n| ${t.sutunlar.map(c => lang === 'en' ? c.en || c.ad : c.ad).join(' | ')} |\n|${t.sutunlar.map(() => '---').join('|')}|\n` + t.satirlar.slice(0, n).map(row => `| ${row.map(v => v == null ? 'NULL' : String(v).replace(/\|/g, '\\|')).join(' | ')} |`).join('\n');
+  return text(o);
+});
+
+server.registerTool('veri_uret', {
+  title: 'Veriyi üret ve kaydet',
+  description: 'Veriyi üretip izinli klasör altında YENİ bir klasöre yazar: README.md (veri sözlüğü), tarif.json, temiz/ ve (kirlilik varsa) kirli/ altında CSV, Excel, SQL (seçilen diyalektler), JSON ve hata_anahtari.csv. Var olan klasörün üzerine yazmaz.',
+  inputSchema: { ...TARIF, hedef: z.string().describe('Oluşturulacak yeni klasörün yolu'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('Varsayılan csv, xlsx, sql'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL diyalektleri; varsayılan tsql') },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+}, async a => {
+  const lang = a.dil || 'tr'; const hedef = await yeniKlasor(a.hedef); const r = uretGuvenli(a);
+  const fl = await dosyalar(r, { bicimler: a.bicimler, diyalektler: a.diyalektler }, JSZip);
+  const kok = fl[0].yol.split('/')[0];
+  let bayt = 0;
+  for (const f of fl) {
+    const p = path.join(hedef, f.yol.slice(kok.length + 1));
+    if (!p.startsWith(hedef + path.sep)) throw new Error('yol');
+    await fs.mkdir(path.dirname(p), { recursive: true });
+    await fs.writeFile(p, f.icerik); bayt += typeof f.icerik === 'string' ? Buffer.byteLength(f.icerik) : f.icerik.byteLength;
+  }
+  return text(`${lang === 'en' ? 'Saved' : 'Kaydedildi'}: ${hedef} (${fl.length} ${lang === 'en' ? 'files' : 'dosya'}, ${(bayt / 1048576).toFixed(1)} MB)\n\n${ozetMetin(r, lang)}`);
+});
+
+server.registerTool('veri_sozlugu', {
+  title: 'Veri sözlüğü',
+  description: 'Tarifin veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları ve doğrulama. Bellekte üretir, dosya yazmaz.',
+  inputSchema: { ...TARIF },
+  annotations: { readOnlyHint: true, openWorldHint: false }
+}, async a => { const r = uretGuvenli(a); return text(sozlukMd(r, { bic: null, diy: [], dil: r.tarif.dil })); });
+
+void hedefSayi;
+await server.connect(new StdioServerTransport());

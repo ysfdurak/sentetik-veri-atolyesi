@@ -1,0 +1,78 @@
+// Sentetik Veri Atölyesi: arayüz ve paket metinleri (TR/EN).
+const D = {
+  tr: {
+    brand: 'Sentetik Veri Atölyesi',
+    lead: 'Türkiye\'ye uygun, tabloları birbiriyle tutarlı sentetik veri setleri üret: e-ticaret, depo operasyonu ya da İK. İstersen yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen cevap anahtarı da gelir. Her şey tarayıcında üretilir; aynı tohum her zaman aynı veriyi verir.',
+    'ay.senaryo': 'Senaryo', 'ay.boyut': 'Boyut', 'ay.donem': 'Dönem', 'ay.bas': 'Başlangıç', 'ay.bit': 'Bitiş', 'ay.tohum': 'Tohum', 'ay.yeniTohum': 'Yeni tohum', 'ay.mevsim': 'Mevsimsellik',
+    'ay.kirlilik': 'Kirli sürüm', 'ay.turler': 'Hata türleri', 'ay.dil': 'Sütun adları', 'ay.bicim': 'Biçimler', 'ay.diyalekt': 'SQL diyalekti', 'ay.ozel': 'Senaryo ayarları', 'ay.ozelSayi': 'Özel',
+    'boyut.kucuk': 'Küçük', 'boyut.orta': 'Orta', 'boyut.buyuk': 'Büyük', 'boyut.ozel': 'Özel',
+    'mevsim.0': 'Yok', 'mevsim.1': 'Normal', 'mevsim.1.5': 'Güçlü',
+    'kir.yok': 'Yok', 'kir.hafif': 'Hafif', 'kir.orta': 'Orta', 'kir.agir': 'Ağır',
+    'dil.tr': 'Türkçe', 'dil.en': 'İngilizce',
+    'd.tsql': 'SQL Server', 'd.postgres': 'PostgreSQL', 'd.mysql': 'MySQL', 'd.oracle': 'Oracle', 'd.bigquery': 'BigQuery', 'd.sqlite': 'SQLite',
+    'btn.uret': 'Veriyi üret', 'btn.indir': 'Zip olarak indir', 'btn.tarifKaydet': 'Tarifi kaydet', 'btn.tarifYukle': 'Tarif yükle', 'btn.iptal': 'Vazgeç',
+    'sum.ok': '{tablo} tablo, {satir} satır üretildi.', 'sum.kirli': 'Kirli sürümde {n} hata var; hepsi cevap anahtarında.', 'sum.temiz': 'Bütünlük kontrollerinin hepsi geçti.', 'sum.ihlal': '{n} bütünlük kontrolü geçmedi.',
+    'sum.sure': '{ms} ms · tohum {tohum}', 'busy': 'Üretiliyor… %{p}', 'paketleniyor': 'Paketleniyor…', 'indirildi': 'İndirildi: {ad} ({boyut})',
+    'tab.onizleme': 'Önizleme', 'tab.iliski': 'İlişkiler', 'tab.egilim': 'Eğilim', 'tab.dogrulama': 'Doğrulama', 'tab.anahtar': 'Cevap anahtarı', 'tab.sozluk': 'Veri sözlüğü',
+    'on.tablo': 'Tablo', 'on.temiz': 'Temiz', 'on.kirli': 'Kirli', 'on.ilk': 'İlk {n} satır · toplam {t}', 'on.kirliIpucu': 'Sarı hücreler kirletildi; üzerine gelince temiz değeri görünür.',
+    'eg.baslik': 'Aylık {olcu}', 'eg.not': 'Çizgi, takvim çarpanlarının etkisini gösterir: Kasım-Aralık zirvesi, Ocak düşüşü, bayram haftaları.',
+    'dg.olcu': 'Ölçü', 'dg.hedef': 'Hedef', 'dg.gercek': 'Gerçekleşen', 'dg.kontrol': 'Bütünlük kontrolü', 'dg.ihlal': 'İhlal', 'dg.tamam': 'tutuyor', 'dg.bak': 'sapma', 'dg.acik': 'Temiz sürümde yapılan kontroller. Kirli sürüm bilerek bu kuralları bozar.',
+    'an.filtre': 'Hata türü', 'an.hepsi': 'Hepsi', 'an.satir': 'Satır', 'an.tablo': 'Tablo', 'an.sutun': 'Sütun', 'an.temiz': 'Temiz değer', 'an.kirli': 'Kirli değer', 'an.not': 'Not', 'an.ilk': 'İlk {n} kayıt gösteriliyor · toplam {t}', 'an.yok': 'Kirli sürüm üretilmedi. "Kirli sürüm" ayarını Hafif, Orta ya da Ağır yap.',
+    'an.kullan': 'Alıştırma: kirli CSV\'yi temizle, sonra cevap anahtarıyla karşılaştır. Anahtardaki her hücre temiz değerine döndüğünde ve kopya satırlar silindiğinde veri temiz sürümle birebir aynı olur.',
+    'err.donem': 'Başlangıç bitişten sonra olamaz.', 'err.donemYil': 'Bayram tarihleri yalnız 2020-2027 için tanımlı; dönem bu aralıkta olmalı.', 'err.tooLarge': 'Bu ayarlarla tarayıcı sınırı aşılıyor (en çok 1,2 milyon satır). Boyutu küçült ya da MCP sunucusunu kullan.', 'err.tarif': 'Tarif dosyası okunamadı.',
+    'foot.gizlilik': 'Gizlilik: veri tarayıcında üretilir, hiçbir yere gönderilmez; çerez ve analitik yok. Adlar sık kullanılan adlardan rastgele birleştirilir; gerçek bir kişiyle eşleşme tesadüftür. T.C. kimlik ve telefon numarası üretilmez, e-postalar yalnız .test alan adındadır.',
+    'foot.mcp': 'Claude ile kullan (MCP)', sonucaGit: 'Örnek hazır: {ozet} Sonuca git ↓', 'foot.kaynak': 'Kaynak kod', lang: 'English',
+    'pk.uretildi': 'Sentetik Veri Atölyesi {surum} ile üretildi.',
+    'pk.sentetik': 'Bu veri tamamen sentetiktir; gerçek kişi, müşteri ya da şirket kaydı içermez. Adlar sık kullanılan ad ve soyadlardan rastgele birleştirilir; gerçek bir kişiyle eşleşmesi tesadüftür. T.C. kimlik ve telefon numarası yoktur; e-postalar .test alan adındadır (gerçek adres değildir). Şirket (Yıldız Ev & Yaşam), kargo firmaları ve depolar kurgusaldır.',
+    'pk.tarif': 'Tarif', 'pk.tekrar': 'Aynı tarif ve tohumla aynı veri bayt bayt yeniden üretilir: `tarif.json` dosyasını Sentetik Veri Atölyesi\'ne yükle.',
+    'pk.dosyalar': 'Dosyalar', 'pk.temizAcik': 'temiz sürüm; bütün anahtarlar ve tarih sıraları tutarlı', 'pk.kirliAcik': 'bilerek kirletilmiş sürüm (yinelenen kayıt, bozuk karakter, karışık biçim, eksik ve aykırı değer, yetim kayıt…)', 'pk.anahtarAcik': 'her hatanın satır numarası, sütunu, temiz ve kirli değeri',
+    'pk.sqlAcik': 'Temiz betik tabloları anahtar kısıtlarıyla kurar; kirli betik "_ham" tablolara her sütunu metin olarak yükler (gerçek hayattaki aktarım tablosu gibi).',
+    'pk.csvAcik': 'CSV: UTF-8 (BOM), noktalı virgül ayraç, ondalık virgül; Türkçe Excel\'de çift tıklayınca doğru sütunlara bölünür. Tarihler YYYY-AA-GG.',
+    'pk.xlsxBuyuk': 'Excel dosyası üretilmedi: satır ya da hücre sayısı Excel sınırını aşıyor. CSV ya da SQL kullan.',
+    'pk.tablolar': 'Tablolar', 'pk.satir': 'satır', 'pk.sutun': 'Sütun', 'pk.tur': 'Tür', 'pk.anahtar': 'Anahtar', 'pk.aciklama': 'Açıklama', 'pk.sonra': '(her zaman {c} ile aynı ya da sonra)', 'pk.adet': 'Adet',
+    'pk.gercekcilik': 'Gerçekçilik kuralları', 'pk.takvim': 'Ramazan ve Kurban bayramı tarihleri {y1}-{y2} için Diyanet takviminden; resmî tatiller (1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz, 30 Ağustos, 29 Ekim) iş günü sayılmaz.', 'pk.nufus': 'Müşteri ve çalışan illeri nüfusa göre ağırlıklandırılır ({k}).',
+    'pk.dogrulama': 'Doğrulama', 'pk.kirlilik': 'Kirli sürüm', 'pk.kirlilikAcik': 'Temiz sürümdeki hücrelerin bir kısmına tek bir hata eklendi; satır düzeyinde kopyalar araya karıştırıldı.', 'pk.anahtarKullan': 'Anahtarı uygulamak: her satırdaki hücreyi `temiz_deger`e döndür; `sutun` boş olan satırlar (tam ya da yakın kopya) silinir. Sonuç temiz sürümle birebir aynıdır.',
+    'pk.lisans': 'Lisans', 'pk.lisansAcik': 'Üretilen veri, üreten kişiye aittir; dilediğin gibi kullanabilirsin. Aracın kendisi PolyForm Shield 1.0.0 lisanslıdır.'
+  },
+  en: {
+    brand: 'Synthetic Data Workshop',
+    lead: 'Generate synthetic datasets for Turkey whose tables are consistent with each other: e-commerce, warehouse operations or HR. Optionally add a deliberately dirty copy and an answer key that tells which error sits in which cell. Everything is generated in your browser; the same seed always gives the same data.',
+    'ay.senaryo': 'Scenario', 'ay.boyut': 'Size', 'ay.donem': 'Period', 'ay.bas': 'Start', 'ay.bit': 'End', 'ay.tohum': 'Seed', 'ay.yeniTohum': 'New seed', 'ay.mevsim': 'Seasonality',
+    'ay.kirlilik': 'Dirty copy', 'ay.turler': 'Error types', 'ay.dil': 'Column names', 'ay.bicim': 'Formats', 'ay.diyalekt': 'SQL dialect', 'ay.ozel': 'Scenario settings', 'ay.ozelSayi': 'Custom',
+    'boyut.kucuk': 'Small', 'boyut.orta': 'Medium', 'boyut.buyuk': 'Large', 'boyut.ozel': 'Custom',
+    'mevsim.0': 'None', 'mevsim.1': 'Normal', 'mevsim.1.5': 'Strong',
+    'kir.yok': 'None', 'kir.hafif': 'Light', 'kir.orta': 'Medium', 'kir.agir': 'Heavy',
+    'dil.tr': 'Turkish', 'dil.en': 'English',
+    'd.tsql': 'SQL Server', 'd.postgres': 'PostgreSQL', 'd.mysql': 'MySQL', 'd.oracle': 'Oracle', 'd.bigquery': 'BigQuery', 'd.sqlite': 'SQLite',
+    'btn.uret': 'Generate data', 'btn.indir': 'Download as zip', 'btn.tarifKaydet': 'Save recipe', 'btn.tarifYukle': 'Load recipe', 'btn.iptal': 'Cancel',
+    'sum.ok': '{tablo} tables, {satir} rows generated.', 'sum.kirli': 'The dirty copy has {n} errors, all listed in the answer key.', 'sum.temiz': 'All integrity checks passed.', 'sum.ihlal': '{n} integrity checks failed.',
+    'sum.sure': '{ms} ms · seed {tohum}', 'busy': 'Generating… {p}%', 'paketleniyor': 'Packing…', 'indirildi': 'Downloaded: {ad} ({boyut})',
+    'tab.onizleme': 'Preview', 'tab.iliski': 'Relationships', 'tab.egilim': 'Trend', 'tab.dogrulama': 'Validation', 'tab.anahtar': 'Answer key', 'tab.sozluk': 'Data dictionary',
+    'on.tablo': 'Table', 'on.temiz': 'Clean', 'on.kirli': 'Dirty', 'on.ilk': 'First {n} rows · total {t}', 'on.kirliIpucu': 'Yellow cells were made dirty; hover to see the clean value.',
+    'eg.baslik': 'Monthly {olcu}', 'eg.not': 'The line shows the calendar multipliers: November-December peak, January dip, holiday weeks.',
+    'dg.olcu': 'Measure', 'dg.hedef': 'Target', 'dg.gercek': 'Actual', 'dg.kontrol': 'Integrity check', 'dg.ihlal': 'Violations', 'dg.tamam': 'on target', 'dg.bak': 'off target', 'dg.acik': 'Checks run on the clean copy. The dirty copy breaks these rules on purpose.',
+    'an.filtre': 'Error type', 'an.hepsi': 'All', 'an.satir': 'Row', 'an.tablo': 'Table', 'an.sutun': 'Column', 'an.temiz': 'Clean value', 'an.kirli': 'Dirty value', 'an.not': 'Note', 'an.ilk': 'Showing the first {n} entries · total {t}', 'an.yok': 'No dirty copy was generated. Set "Dirty copy" to Light, Medium or Heavy.',
+    'an.kullan': 'Exercise: clean the dirty CSV, then compare with the answer key. When every cell in the key is back to its clean value and copies are removed, the data equals the clean copy exactly.',
+    'err.donem': 'Start cannot be after end.', 'err.donemYil': 'Holiday dates are defined for 2020-2027 only; keep the period in that range.', 'err.tooLarge': 'These settings exceed the browser limit (1.2 million rows). Reduce the size or use the MCP server.', 'err.tarif': 'The recipe file could not be read.',
+    'foot.gizlilik': 'Privacy: data is generated in your browser and sent nowhere; no cookies or analytics. Names are random combinations of common names; any match with a real person is coincidental. No national ID or phone numbers; emails use the .test domain only.',
+    'foot.mcp': 'Use with Claude (MCP)', sonucaGit: 'Sample ready: {ozet} Go to results ↓', 'foot.kaynak': 'Source code', lang: 'Türkçe',
+    'pk.uretildi': 'Generated by Synthetic Data Workshop {surum}.',
+    'pk.sentetik': 'This data is fully synthetic and contains no real person, customer or company records. Names are random combinations of common Turkish names; any match with a real person is coincidental. There are no national ID or phone numbers; emails use the .test domain (not real addresses). The company (Yıldız Ev & Yaşam), carriers and warehouses are fictional.',
+    'pk.tarif': 'Recipe', 'pk.tekrar': 'The same recipe and seed regenerate the same data byte for byte: load `tarif.json` into the Synthetic Data Workshop.',
+    'pk.dosyalar': 'Files', 'pk.temizAcik': 'clean copy; all keys and date orders are consistent', 'pk.kirliAcik': 'deliberately dirty copy (duplicates, broken characters, mixed formats, missing and outlier values, orphans…)', 'pk.anahtarAcik': 'row number, column, clean and dirty value of every error',
+    'pk.sqlAcik': 'The clean script creates tables with key constraints; the dirty script loads "_ham" (staging) tables with every column as text.',
+    'pk.csvAcik': 'CSV: UTF-8 (BOM), comma separator, decimal point. Dates are YYYY-MM-DD.',
+    'pk.xlsxBuyuk': 'No Excel file: the row or cell count exceeds the Excel limit. Use CSV or SQL.',
+    'pk.tablolar': 'Tables', 'pk.satir': 'rows', 'pk.sutun': 'Column', 'pk.tur': 'Type', 'pk.anahtar': 'Key', 'pk.aciklama': 'Description', 'pk.sonra': '(always equal to or after {c})', 'pk.adet': 'Count',
+    'pk.gercekcilik': 'Realism rules', 'pk.takvim': 'Ramadan and Sacrifice holiday dates for {y1}-{y2} come from the Diyanet calendar; public holidays (1 Jan, 23 Apr, 1 May, 19 May, 15 Jul, 30 Aug, 29 Oct) are not working days.', 'pk.nufus': 'Customer and employee provinces are weighted by population ({k}).',
+    'pk.dogrulama': 'Validation', 'pk.kirlilik': 'Dirty copy', 'pk.kirlilikAcik': 'A single error was added to some cells of the clean copy; row-level copies were mixed in.', 'pk.anahtarKullan': 'Applying the key: set each listed cell back to `temiz_deger`; rows with an empty `sutun` (exact or near copies) are removed. The result equals the clean copy exactly.',
+    'pk.lisans': 'Licence', 'pk.lisansAcik': 'Generated data belongs to whoever generates it; use it as you like. The tool itself is licensed under PolyForm Shield 1.0.0.'
+  }
+};
+const TUR = {
+  tr: { yinelenen: 'Yinelenen kayıt', yakinKopya: 'Yakın kopya', bosluk: 'Fazladan boşluk', buyukKucuk: 'Büyük-küçük harf', karakter: 'Bozuk Türkçe karakter', ilYazim: 'İl adı yazım hatası', tarihBicimi: 'Karışık tarih biçimi', sayiMetin: 'Metin olarak sayı', eksik: 'Eksik değer', aykiri: 'Aykırı değer', yetim: 'Yetim kayıt', tarihMantik: 'Tarih sırası hatası' },
+  en: { yinelenen: 'Exact duplicate', yakinKopya: 'Near duplicate', bosluk: 'Extra whitespace', buyukKucuk: 'Inconsistent case', karakter: 'Broken Turkish characters', ilYazim: 'Misspelled province', tarihBicimi: 'Mixed date format', sayiMetin: 'Number stored as text', eksik: 'Missing value', aykiri: 'Outlier', yetim: 'Orphan record', tarihMantik: 'Date order error' }
+};
+export function t(lang, key, p = {}) { const s = (D[lang] && D[lang][key]) ?? D.tr[key] ?? key; return s.replace(/\{(\w+)\}/g, (_, k) => p[k] ?? ''); }
+export const turAdi = (k, lang = 'tr') => (TUR[lang] || TUR.tr)[k] || k;
+export { D as DICT };

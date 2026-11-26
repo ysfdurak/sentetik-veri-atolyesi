@@ -1,0 +1,168 @@
+// Depo operasyonu senaryosu: Yıldız Ev & Yaşam depolarında toplama (picking) satırları.
+// Sütunlar Sorgu Haritası'nın örnek sorgusuyla aynıdır (toplama_gorevi, toplama_hatasi, verim_hedefi,
+// depo, personel_vardiya); o sorgu bu veride gerçek sonuç döndürür.
+// Bir görev = bir toplama satırı (bir lokasyondan bir ürün). Görevler kişinin vardiyasında sırayla yapılır;
+// süreler kişinin hızına, vardiyaya ve kıdemine (öğrenme eğrisi) bağlıdır.
+import { Weighted } from '../rng.js';
+import { DEPOLAR, VARDIYALAR, KATEGORILER } from '../sozluk.js';
+import { gunBilgisi, talep, iso, isoZaman, gun } from '../takvim.js';
+import { s, tablo, kisi, gunlereDagit } from '../ortak.js';
+
+export const tanim = {
+  id: 'depo',
+  ad: { tr: 'Depo operasyonu', en: 'Warehouse operations' },
+  ozet: { tr: 'Depo, personel, vardiya, toplama görevi, toplama hatası ve verim hedefi', en: 'Warehouses, staff, shifts, pick tasks, pick errors and productivity targets' },
+  ana: { tablo: 'toplama_gorevi', tr: 'toplama satırı', en: 'pick lines' },
+  boyut: { kucuk: 40000, orta: 250000, buyuk: 900000 },
+  donem: ['2025-01-01', '2026-10-31'],
+  ayarlar: [
+    { id: 'verim', tur: 'sayi', varsayilan: 85, min: 30, max: 200, tr: 'Saatlik toplama, sabah vardiyası deneyimli personel (satır/saat)', en: 'Picks per hour, experienced staff on the morning shift' },
+    { id: 'hata', tur: 'binde', varsayilan: 4, min: 0, max: 50, tr: 'Toplama hata oranı (binde)', en: 'Pick error rate (per mille)' },
+    { id: 'devir', tur: 'yuzde', varsayilan: 30, min: 0, max: 100, tr: 'Yıllık personel devir oranı', en: 'Yearly staff turnover' }
+  ],
+  tablolar: () => [
+    tablo('depo', 'warehouse', 'Depolar; HDK 2024 sonunda kapandı (aktif = 0)', [s('depo_kodu', 'text', { pk: true, en: 'warehouse_code' }), s('depo_adi', 'text', { en: 'warehouse_name' }), s('il', 'text', { en: 'province' }), s('alan_m2', 'int', { en: 'area_m2' }), s('acilis_tarihi', 'date', { en: 'opened_on' }), s('aktif', 'bool', { en: 'is_active' })]),
+    tablo('personel', 'staff', 'Depo personeli; toplayıcılar ve vardiya amirleri', [s('personel_id', 'int', { pk: true, en: 'staff_id' }), s('sicil_no', 'text', { en: 'employee_no' }), s('ad', 'text', { en: 'first_name' }), s('soyad', 'text', { en: 'last_name' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('rol', 'text', { en: 'role' }), s('ise_giris', 'date', { en: 'hired_on' }), s('isten_cikis', 'date', { bos: true, en: 'left_on', sonra: 'ise_giris' })]),
+    tablo('personel_vardiya', 'shift_assignment', 'Kimin hangi gün hangi vardiyada çalıştığı (gün başına çok satır)', [s('atama_id', 'int', { pk: true, en: 'assignment_id' }), s('tarih', 'date', { en: 'work_date' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'staff_id' })]),
+    tablo('toplama_gorevi', 'pick_task', 'Toplama satırları; iptal edilen görevin bitiş zamanı yoktur', [s('gorev_id', 'int', { pk: true, en: 'task_id' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'staff_id' }), s('siparis_no', 'text', { en: 'order_no' }), s('urun_kategorisi', 'text', { en: 'product_category' }), s('lokasyon', 'text', { en: 'location' }), s('adet', 'int', { en: 'quantity' }), s('baslangic_zamani', 'datetime', { en: 'started_at' }), s('bitis_zamani', 'datetime', { bos: true, en: 'finished_at', sonra: 'baslangic_zamani' }), s('durum', 'text', { en: 'status' })]),
+    tablo('toplama_hatasi', 'pick_error', 'Paketleme kontrolünde ya da müşteri şikâyetiyle tespit edilen toplama hataları', [s('hata_id', 'int', { pk: true, en: 'error_id' }), s('gorev_id', 'int', { fk: 'toplama_gorevi.gorev_id', en: 'task_id' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'staff_id' }), s('kayit_zamani', 'datetime', { en: 'recorded_at' }), s('hata_turu', 'text', { en: 'error_type' }), s('tespit_yeri', 'text', { en: 'detected_at' })]),
+    tablo('verim_hedefi', 'productivity_target', 'Depo ve vardiya başına saatlik toplama hedefi (satır/saat)', [s('hedef_id', 'int', { pk: true, en: 'target_id' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('saatlik_hedef', 'int', { en: 'picks_per_hour' }), s('gecerlilik_baslangic', 'date', { en: 'valid_from' })])
+  ],
+  gerekce: [
+    'Günlük toplama hacmi bir gün önceki e-ticaret talebini izler; pazar günü hacim yarıya, bayramın ilk günü üçte birine düşer.',
+    'Vardiya payları: sabah %45, akşam %35, gece %20. Gece vardiyasında hız %10 düşüktür.',
+    'Her toplayıcının bir hız çarpanı vardır (log-normal, ortanca 1). Yeni başlayan ilk 20 iş gününde %70 hızla başlar ve doğrusal olarak alışır.',
+    'Görev süresi: 3600 / (saatlik verim × kişi çarpanı) saniye ortancalı log-normal; fazladan her adet için 4 saniye eklenir.',
+    'Toplama hatası olasılığı yeni başlayanlarda 2,5 kat, gece vardiyasında 1,3 kattır. Hataların %80\'i paketleme kontrolünde, %20\'si müşteri şikâyetiyle bulunur.',
+    'Personel devir oranı kadar kişi yıl içinde ayrılır ve yerine yenisi alınır; bu yüzden veride her zaman öğrenme dönemindeki kişiler vardır.'
+  ],
+  uret
+};
+
+const VAR_PAY = [0.45, 0.35, 0.2];
+const HATA_TURU = new Weighted(['Yanlış ürün', 'Eksik adet', 'Fazla adet', 'Hasarlı ürün', 'Yanlış lokasyondan alım'], [0.35, 0.3, 0.1, 0.1, 0.15]);
+const katW = new Weighted(KATEGORILER.map(k => k.ad), KATEGORILER.map(k => k.pay));
+
+function uret(ctx) {
+  const { rng, bas, bit, N, ayar, mevsim, ilerleme } = ctx;
+  const T = Object.fromEntries(tanim.tablolar().map(t => [t.ad, t]));
+  const r = { per: rng.alt('personel'), gor: rng.alt('gorev'), hat: rng.alt('hata'), gun: rng.alt('gun') };
+  // depolar
+  for (const d of DEPOLAR) T.depo.satirlar.push([d.kod, d.ad, d.il, d.alan, d.acilis, d.aktif]);
+  const acik = (d, g) => g >= gun(d.acilis) && (!d.kapanis || g <= gun(d.kapanis));
+  // hedefler (depo × vardiya); gece biraz düşük, yeni depolar biraz yüksek (yeni raf düzeni)
+  let hid = 0; const hedef = {};
+  for (const d of DEPOLAR) VARDIYALAR.forEach((v, vi) => {
+    const h = Math.round(ayar.verim * [1.0, 0.97, 0.9][vi] * (d.kod === 'KML' || d.kod === 'GBZ' ? 1.05 : 1) / 5) * 5;
+    hedef[d.kod + v.kod] = h; T.verim_hedefi.satirlar.push([++hid, d.kod, v.kod, h, iso(bas)]);
+  });
+  // günlük hacim: bir gün önceki talebe göre; pazar yarı, bayramın 1. günü üçte bir
+  const gunluk = gunlereDagit(r.gun, bas, bit, N, g => {
+    const b = gunBilgisi(g); let f = talep(g - 1, mevsim);
+    if (b.hg === 6) f *= 0.5; if (b.bayram) f *= 0.5; if (b.resmi) f *= 0.7;
+    return f;
+  });
+  // personel havuzları: depo × vardiya; ihtiyaç = günlük satır / (verim × 7 saat × 0,85 doluluk)
+  const per = T.personel.satirlar; let pid = 0;
+  const havuz = {};
+  const kapasite = ayar.verim * 7 * 0.85;
+  const yeniPersonel = (d, v, giris, rol = 'Toplayıcı') => {
+    const p = kisi(r.per, 0.35), id = ++pid;
+    const o = { id, d, v, giris, cikis: null, hiz: rol === 'Toplayıcı' ? r.per.lognormal(1, 0.15) : 0, rol, iGun: 0 };
+    per.push([id, `D${String(id).padStart(5, '0')}`, p.ad, p.soyad, d.kod, v.kod, rol, iso(giris), null]);
+    return o;
+  };
+  const maxGunluk = Math.max(...gunluk);
+  for (const d of DEPOLAR) VARDIYALAR.forEach((v, vi) => {
+    const pay = d.pay || (DEPOLAR.find(x => x.kod === 'TZL').pay * 0.4);
+    const ihtiyac = Math.max(1, Math.ceil(maxGunluk * pay * VAR_PAY[vi] / kapasite * 1.4));
+    const list = []; const ilk = Math.max(gun(d.acilis), bas - 2000);
+    for (let i = 0; i < ihtiyac + 1; i++) list.push(yeniPersonel(d, v, Math.min(bas - 1, ilk + r.per.int(0, Math.max(1, bas - 1 - ilk)))));
+    havuz[d.kod + v.kod] = { list, amir: yeniPersonel(d, v, Math.min(bas - 1, ilk), 'Vardiya amiri') };
+  });
+  // HDK kapanınca personelin işten çıkışı
+  const gor = T.toplama_gorevi.satirlar, pv = T.personel_vardiya.satirlar, hat = T.toplama_hatasi.satirlar;
+  let gid = 0, aid = 0, hid2 = 0, sipNo = 1000000;
+  const devirGunluk = ayar.devir / 100 / 365;
+  for (let di = 0; di < gunluk.length; di++) {
+    const g = bas + di, b = gunBilgisi(g);
+    const aciklar = DEPOLAR.filter(d => acik(d, g) && d.pay > 0 || (d.kod === 'HDK' && acik(d, g)));
+    const toplamPay = aciklar.reduce((a, d) => a + (d.pay || 0.17), 0);
+    for (const d of aciklar) VARDIYALAR.forEach((v, vi) => {
+      const H = havuz[d.kod + v.kod];
+      // devir: ayrılan yerine yeni alım (ayrılış bugün, yeni kişi birkaç gün sonra başlar)
+      for (const p of H.list) if (!p.cikis && r.per.chance(devirGunluk)) { p.cikis = g; per[p.id - 1][8] = iso(g); const yeni = yeniPersonel(d, v, g + r.per.int(3, 15)); H.list.push(yeni); }
+      let n = Math.round(gunluk[di] * (d.pay || 0.17) / toplamPay * VAR_PAY[vi]);
+      if (!n) return;
+      const calisan = H.list.filter(p => !p.cikis || p.cikis > g).filter(p => p.giris <= g);
+      if (!calisan.length) return;
+      // kişi kapasitesi: vardiyaya sığacak beklenen görev sayısı (hız, vardiya ve öğrenme eğrisine göre)
+      const vBas = v.bas, vSure = 8 * 3600 - 1800; // 30 dk mola
+      const hizOf = p => ayar.verim * p.hiz * VARDIYALAR[vi].verim * (p.iGun < 20 ? 0.7 + 0.3 * p.iGun / 20 : 1);
+      const kapOf = p => Math.max(1, Math.floor(vSure * 0.9 / ((3600 / ayar.verim) * (ayar.verim / hizOf(p)) + 1)));
+      const sira = r.gor.shuffle(calisan.slice()), bugun = []; let kap = 0;
+      for (const p of sira) { if (kap >= n) break; bugun.push(p); kap += kapOf(p); }
+      if (kap < n) n = kap; // havuz yetmiyorsa hacim kapasiteye iner (fazla mesai yok)
+      for (const p of [H.amir, ...bugun]) pv.push([++aid, iso(g), d.kod, v.kod, p.id]);
+      let kalan = n, kalanKap = kap;
+      bugun.forEach(p => {
+        const kp = kapOf(p), pay = Math.min(kalan, Math.round(kalan * kp / Math.max(1, kalanKap)));
+        kalan -= pay; kalanKap -= kp;
+        const hiz = hizOf(p); p.iGun++;
+        const sureler = []; let top = 0;
+        // ortanca süre: hedef verimde ortalama satır süresi (3600/verim) tutsun diye log-normal ortalama farkı (×1,063)
+        // ve fazla adet süresi (ortalama 6,6 sn) düşülür; kişi, vardiya ve öğrenme çarpanları bunun üstüne gelir
+        const ortanca = Math.max(6, (3600 / ayar.verim - 6.6) / 1.063) * (ayar.verim / hiz);
+        for (let j = 0; j < pay; j++) { const adet = r.gor.chance(0.7) ? 1 : r.gor.int(2, 12); const sn = Math.max(6, Math.round(r.gor.lognormal(ortanca, 0.35) + (adet - 1) * 4)); sureler.push([sn, adet]); top += sn; }
+        // boş zaman görevlerin arasına rastgele paylaştırılır; toplam vardiya süresini aşmaz
+        const bos = Math.max(0, vSure - top), ag = sureler.map(() => r.gor.exp(1)); ag.push(r.gor.exp(1));
+        const agT = ag.reduce((x, y) => x + y, 0);
+        let t = vBas;
+        for (let j = 0; j < sureler.length; j++) {
+          const [sn, adet] = sureler[j];
+          t += Math.round(bos * ag[j] / agT);
+          if (vi === 1 && t + sn > 86399) break; // akşam vardiyası gece yarısını geçmez
+          const id = ++gid, iptal = r.gor.chance(0.012), eksik = !iptal && r.gor.chance(0.005);
+          const kat = katW.pick(r.gor);
+          const lok = `K${String(r.gor.int(1, 40)).padStart(2, '0')}-R${String(r.gor.int(1, 60)).padStart(2, '0')}-S${r.gor.int(1, 5)}`;
+          if (r.gor.chance(0.35) || id === 1) sipNo++;
+          gor.push([id, d.kod, v.kod, p.id, `SP${String(sipNo)}`, kat, lok, adet, isoZaman(g, t), iptal ? null : isoZaman(g, t + sn), iptal ? 'IPTAL' : eksik ? 'EKSIK' : 'TAMAMLANDI']);
+          if (!iptal) {
+            const pHata = ayar.hata / 1000 * (p.iGun <= 20 ? 2.5 : 1) * (vi === 2 ? 1.3 : 1);
+            if (r.hat.chance(pHata)) {
+              const sikayet = r.hat.chance(0.2);
+              const kz = sikayet ? isoZaman(g + r.hat.int(2, 10), r.hat.int(9 * 3600, 18 * 3600)) : isoZaman(g, Math.min(86399, t + sn + r.hat.int(300, 5400)));
+              if (kz.slice(0, 10) <= iso(bit)) hat.push([++hid2, id, d.kod, p.id, kz, HATA_TURU.pick(r.hat), sikayet ? 'Müşteri şikâyeti' : 'Paketleme kontrolü']);
+            }
+          }
+          t += sn;
+        }
+      });
+    });
+    if (ilerleme && di % 30 === 0) ilerleme(di / gunluk.length);
+  }
+  // kapanan depo personeli kapanış günü ayrılır
+  for (const d of DEPOLAR.filter(x => x.kapanis)) VARDIYALAR.forEach(v => { const H = havuz[d.kod + v.kod]; for (const p of [...H.list, H.amir]) if (!p.cikis && gun(d.kapanis) <= bit) { p.cikis = gun(d.kapanis); per[p.id - 1][8] = d.kapanis; } });
+  const tamam = gor.filter(x => x[10] !== 'IPTAL');
+  const hedefler = [
+    { ad: { tr: 'Toplama satırı sayısı', en: 'Pick lines' }, hedef: N, gercek: gor.length, tur: 'sayi', tol: 0.05 },
+    { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(ayar.verim * (VAR_PAY[0] + VAR_PAY[1] * VARDIYALAR[1].verim + VAR_PAY[2] * VARDIYALAR[2].verim) * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[9].replace(' ', 'T') + 'Z') - Date.parse(x[8].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin vardiya paylarıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz daha aşağı çeker', en: 'Target is the setting weighted by shift shares; staff in their learning period pull the average slightly lower' } },
+    { ad: { tr: 'Toplama hata oranı', en: 'Pick error rate' }, hedef: ayar.hata / 1000, gercek: hat.length / Math.max(1, tamam.length), tur: 'oran', tol: 0.35, not: { tr: 'Yeni başlayan ve gece çarpanları oranı hedefin üstüne çıkarır', en: 'New-starter and night multipliers push the rate above target' } }
+  ];
+  return { tablolar: Object.values(T), hedefler };
+}
+
+export function kontroller(T) {
+  const out = []; const say = (ad, f) => { let n = 0; f(() => n++); out.push({ ad, ihlal: n }); };
+  const per = new Map(T.personel.satirlar.map(r => [r[0], r]));
+  const gor = new Map(T.toplama_gorevi.satirlar.map(r => [r[0], r]));
+  say({ tr: 'Görev bitişi başlangıçtan önce', en: 'Task finished before it started' }, inc => { for (const r of T.toplama_gorevi.satirlar) if (r[9] && r[9] < r[8]) inc(); });
+  say({ tr: 'Görev, personelin işe girişinden önce ya da çıkışından sonra', en: 'Task outside staff employment dates' }, inc => { for (const r of T.toplama_gorevi.satirlar) { const p = per.get(r[3]); const d = r[8].slice(0, 10); if (!p || d < p[7] || (p[8] && d > p[8])) inc(); } });
+  say({ tr: 'Görev, personelin kendi deposu ve vardiyası dışında', en: 'Task outside the staff member\'s warehouse or shift' }, inc => { for (const r of T.toplama_gorevi.satirlar) { const p = per.get(r[3]); if (!p || p[4] !== r[1] || p[5] !== r[2]) inc(); } });
+  say({ tr: 'Hata kaydı görevden önce', en: 'Error recorded before the task' }, inc => { for (const r of T.toplama_hatasi.satirlar) { const g = gor.get(r[1]); if (!g || !g[9] || r[4] < g[9] || g[3] !== r[3]) inc(); } });
+  say({ tr: 'Görev günü personel_vardiya kaydı yok', en: 'No shift assignment on task day' }, inc => {
+    const k = new Set(T.personel_vardiya.satirlar.map(r => r[1] + '|' + r[4]));
+    for (const r of T.toplama_gorevi.satirlar) if (!k.has(r[8].slice(0, 10) + '|' + r[3])) inc();
+  });
+  return out;
+}

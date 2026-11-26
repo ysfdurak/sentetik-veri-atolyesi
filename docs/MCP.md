@@ -1,0 +1,56 @@
+# Sentetik Veri Atölyesi MCP sunucusu
+
+Claude Desktop'a (ya da MCP destekleyen başka bir istemciye) eklendiğinde Claude, "bana 2025 için 20 bin siparişlik, iade oranı %10 olan bir e-ticaret seti hazırla, kirli sürümüyle birlikte" dediğinde veriyi **kendisi uydurmaz**, bu araçla üretir ve klasörüne yazar.
+
+- **Yerel.** stdio ile çalışır, ağ portu açmaz, internete çıkmaz. VPS gerekmez.
+- **Sınırlı yazma.** Yalnızca başlatırken verdiğin klasörlerin altına, **yeni** bir klasör açarak yazar; var olan klasörün üzerine yazmaz.
+- **Web ile aynı veri.** `web/js/` altındaki çekirdeği doğrudan kullanır; aynı tarif web'de ve MCP'de bayt bayt aynı CSV'yi verir (testle doğrulanır).
+- **Daha büyük sınır.** Tarayıcıda en çok 1,2 milyon satır, MCP'de 5 milyon satır.
+
+## Kurulum
+
+Gerekenler: [Node.js](https://nodejs.org) 20 veya üstü.
+
+```bash
+git clone https://github.com/ysfdurak/sentetik-veri-atolyesi
+cd sentetik-veri-atolyesi/mcp
+npm install
+npm test        # isteğe bağlı
+```
+
+`claude_desktop_config.json` dosyasına ekle (yolları kendine göre değiştir):
+
+```json
+{
+  "mcpServers": {
+    "sentetik-veri": {
+      "command": "node",
+      "args": ["C:\\Kullanicilar\\yusuf\\sentetik-veri-atolyesi\\mcp\\server.mjs", "C:\\Kullanicilar\\yusuf\\Belgeler\\Veri"]
+    }
+  }
+}
+```
+
+İlk argümandan sonrakiler **izinli klasörlerdir**. Hiç vermezsen ev klasörün kullanılır.
+
+## Araçlar
+
+| Araç | Ne yapar | Yazar mı? |
+|---|---|---|
+| `senaryolari_listele` | Senaryolar, tablolar, boyutlar, varsayılan dönem, ayarlar (kimlik, varsayılan, aralık), hata türleri, SQL diyalektleri | Hayır |
+| `veri_onizle` | Bellekte üretir: tablo satır sayıları, hedef/gerçekleşen, bütünlük kontrolleri, kirlilik özeti, istenen tablonun ilk satırları (`tablo`, `satir`) | Hayır |
+| `veri_uret` | `hedef` klasörüne README.md, tarif.json, `temiz/` ve `kirli/` altında seçilen biçimler (`bicimler`: csv, xlsx, sql, json; `diyalektler`) ve `hata_anahtari.csv` | Yalnızca yeni klasör |
+| `veri_sozlugu` | Veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları | Hayır |
+
+Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`orta`/`buyuk` ya da sayı), `bas`/`bit` (YYYY-AA-GG, 2020-2027), `tohum`, `mevsim` (0, 1, 1.5), `ayar` (ör. `{ "iade": 10 }`), `kirlilik` (`yok`, `hafif`, `orta`, `agir`), `hata_turleri`, `dil` (`tr`/`en`, sütun adları ve belge dili).
+
+## Örnek sorular
+
+- "Hangi senaryolar var, depo senaryosunda neleri ayarlayabilirim?"
+- "Gece vardiyasında verim düşük olan 2026 depo verisini önizle, toplama_gorevi'nden 5 satır göster."
+- "Veri klasörüne İK seti üret: 500 çalışan, işten ayrılma %25, kirli sürüm ağır, PostgreSQL ve Excel."
+- "Bu setin veri sözlüğünü İngilizce ver."
+
+## English (short)
+
+A local stdio MCP server on the same core as the web app. Install with `cd mcp && npm install`, then add `node <repo>/mcp/server.mjs <allowed folder> [...]` to `claude_desktop_config.json`. Tools: `senaryolari_listele` (scenarios and settings), `veri_onizle` (generate in memory: counts, validation, first rows), `veri_uret` (write a NEW folder with CSV/Excel/SQL/JSON, answer key and data dictionary; never overwrites) and `veri_sozlugu` (data dictionary). Pass `dil: "en"` for English column names and texts.

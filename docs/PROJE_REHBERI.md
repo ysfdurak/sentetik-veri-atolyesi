@@ -1,0 +1,187 @@
+# Sentetik Veri Atölyesi · Proje rehberi
+
+Bu belge, projeyi anlatabilmen ve sorulara cevap verebilmen için yazıldı. Kod okumadan da takip edilebilir; kod parçaları "nerede ve neden böyle" sorusunu yanıtlamak için var. Ortak altyapı (GitHub, Cloudflare, lisans, güvenlik temeli) için ysfdurak.com deposundaki belgelere bak.
+
+## 1. Bir bakışta
+
+| | |
+|---|---|
+| Ne | Türkiye'ye uygun, tabloları birbiriyle tutarlı sentetik veri seti üreten tarayıcı aracı + yerel MCP sunucusu; isteğe bağlı kirli sürüm ve cevap anahtarı |
+| Kimin için | Power BI / SQL / Python öğrenen ve şirket verisi kullanamayan kişi, eğitim hazırlayan, portföy için veri arayan, ekibine veri temizleme alıştırması yaptırmak isteyen lider |
+| Canlı | sentetik.ysfdurak.com **[depo ve alan adı açılınca]** |
+| Depo | ysfdurak/sentetik-veri-atolyesi **[açılacak]** |
+| Durum | 0.1.0, yayından önce; 1. aşama projesi (sunucu, API, hesap yok) |
+| Bağlantılar | Sorgu Haritası'nın örnek sorgusu depo senaryosunun tablolarıyla birebir çalışır; Kesit SQL / Kesit Power BI alıştırmaları için veri kaynağı olabilir |
+
+## 2. Sorun ve kararlar
+
+Sorun: Öğrenme ve portföy projelerinde ya gerçek şirket verisi kullanılıyor (KVKK ve gizlilik riski) ya da Kaggle'dan alınan, Türkiye'yle ilgisi olmayan, tek tablolu veya kusursuz temiz veri. Gerçek hayattaki iki zor şey eksik kalıyor: **tablolar arası ilişki** (sipariş → satır → ödeme → kargo → iade) ve **kirli veri** (yinelenen müşteri, "istanbul " ile "İSTANBUL", bozuk Türkçe karakter). Rastgele üretilmiş veri de işe yaramaz: grafikte düz bir çizgi çıkar, bayramda satış düşmez, Kasım'da zirve olmaz.
+
+| Karar | Neden | Elenen |
+|---|---|---|
+| Tohumlu rastgelelik, tablo başına alt tohum | Aynı tohum aynı veriyi verir: eğitimde herkes aynı sayıyı bulur, hata tekrar üretilebilir. Alt tohum sayesinde iade oranını değiştirmek müşteri tablosunu değiştirmez | `Math.random()` (tekrar üretilemez); tek akış (bir ayar tüm tabloları kaydırır) |
+| Önce kurallar, sonra sayılar | Her tablo bir "hikâyeden" üretilir: müşteri gelir, sipariş verir, kargo bölgeye göre gecikir, teslimden sonra iade olur. Tutarlılık sonradan düzeltilmez, baştan doğar | Tabloları bağımsız üretip sonra bağlamak (tarih mantığı tutmaz) |
+| Hedef/gerçekleşen ekranda | "İade oranı %7" denince veride gerçekten %7 çıkmalı. Doğrulama sekmesi kullanıcıya veriye güvenme nedenini verir | Yalnız ayarı göstermek |
+| Kirli sürüm temiz sürümden türetilir + anahtar | Alıştırmanın cevabı olur; anahtar uygulanınca temiz sürüme birebir dönülür (test edilir). Öğretmen "kaç hatayı buldun?" diye ölçebilir | Doğrudan kirli üretmek (cevap yok) |
+| Excel yazıcısı bağımlılıksız | Excel dosyası aslında XML dosyalarından oluşan bir zip; küçük bir yazıcı yeter. Büyük kütüphane (SheetJS) hem boyut hem lisans yükü | SheetJS, ExcelJS |
+| Üretim Web Worker'da | 250 bin satır ~1,5 sn; ana iş parçacığında sayfa donardı. İlerleme çubuğu bu sayede çalışır | Ana iş parçacığı |
+| Ölçüm yok | "Veri cihazdan çıkmaz" sözü; kapsam.json'da `soz` altında | Ortak ölçüm |
+| Gerçek kişi yok | Ad + soyad rastgele birleşir, e-posta `.test` alan adında (RFC 2606, hiçbir zaman gerçek olamaz), TC/telefon/kart üretilmez | "Gerçekçi" TC kimlik numarası (geçerli algoritmayla gerçek bir kişiye denk gelebilir) |
+
+## 3. Mimari ve veri akışı
+
+```
+tarif (senaryo, boyut, dönem, tohum, ayarlar, kirlilik)
+   │  uret.js: tarifDuzelt → aralık dışı değerleri sınırlar, geçersiz tarihi varsayılana çeker
+   ▼
+senaryolar/<senaryo>.js ──► tablolar (temiz)          rng.js: Rng(tohum).alt('musteri') …
+   │   kullanır: takvim.js (talep çarpanı), sozluk.js (il, ad, kategori), ortak.js
+   ▼
+uret.js: genelKontroller (PK benzersiz, FK, boş olmamalı) + senaryo.kontroller + hedefler
+   ▼
+kirlet.js ──► kirli tablolar + cevap anahtarı (satır, sütun, tür, temiz, kirli)
+   ▼
+disa.js / paket.js ──► CSV · Excel · SQL (6 diyalekt) · JSON · README (sözlük) · tarif.json → zip
+```
+
+Web'de bu zincir `worker.js` içinde çalışır; arayüz (`app.js`) yalnız özeti (ilk 100 satır, aylık seri, doğrulama) alır. MCP'de `server.mjs` aynı modülleri doğrudan içe aktarır. **Tek çekirdek, iki kapı.**
+
+## 4. İçeride gerçekte ne oluyor
+
+### 4.1 Tohumlu rastgelelik (`rng.js`)
+`mulberry32` 32 bitlik bir sayıdan her çağrıda yeni bir sayı üreten küçük bir fonksiyondur. `rng.alt('siparis')`, ana tohum ile tablo adını FNV-1a karma fonksiyonuyla birleştirip **ayrı bir akış** açar. Sonuç: iade ayarı yalnız iade akışını etkiler. Testte bu doğrulanır: iade %7 ve %20 iken `musteri` ve `urun` tabloları birebir aynı.
+
+Dağılımlar ve neden:
+- **Lognormal** (fiyat, müşteri sipariş eğilimi): değerler pozitif, çoğu ortanca civarında, az sayıda çok yüksek. Gerçek sepet tutarı ve "çok alışveriş yapan az müşteri" böyledir. Normal dağılım negatif fiyat üretebilirdi.
+- **Zipf** (ürün popülerliği): birkaç ürün satışın büyük kısmını yapar (80/20).
+- **Ağırlıklı seçim**: birikimli ağırlık + ikili arama. Müşteri tabanı dönem içinde büyüdüğü için `GrowingWeighted` bir **Fenwick ağacı** kullanır: yeni müşteri eklemek ve seçmek log(n) sürer. Düz dizi her eklemede baştan toplanırdı (50 bin siparişte fark saniyeler).
+
+### 4.2 Takvim (`takvim.js`)
+Günler 1970'ten beri gün sayısı olarak tutulur (saat dilimi ve yaz saati hatası olmaz). `talep(g, guc)` bir gün için çarpan döndürür: ay mevsimi × hafta günü × bayram (bayram günü düşük, öncesi yüksek) × Efsane Cuma (Kasım'ın 4. perşembesinden sonraki cuma) × 11.11 × yılbaşı. Bayram tarihleri Diyanet takviminden 2020-2027 için tablodadır; bu yüzden dönem bu yıllarla sınırlı (dışarısı açık hata verir, sessizce yanlış veri üretmez).
+
+Sipariş sayısı günlere `gunlereDagit` ile dağıtılır: her güne beklenen pay `N × ağırlık / toplam`; ondalık kısım rastgele yuvarlanır. Toplam N'e çok yakın kalır ve küçük günler sıfıra düşmez.
+
+### 4.3 Senaryolar
+- **E-ticaret:** dönem başında N × 0,12 kayıtlı müşteri vardır (yoksa ilk ay herkes "yeni müşteri" olur ve ilk müşteriler onlarca sipariş toplar: bu hata gerçekten yaşandı). Sipariş başına yeni müşteri olasılığı 0,33. Kargo süresi bölgeye göre, iade teslimden sonra ve kategoriye özgü oranla. Fiyat yıllık enflasyonla artar, `...9,90`'a yuvarlanır.
+- **Depo:** depo kodları ve sütunlar Sorgu Haritası örnek sorgusuyla aynı. Vardiya verimi sabah 1,0 / akşam 0,97 / gece 0,9; görev süresinin ortancası hedef verime göre **kalibre edilir**: `(3600/verim − 6,6) / 1,063 × verim / hız`. Bu formül bulunmadan verim 85 hedefine karşı 64 çıkıyordu; nedeni görevler arası boşluklar ve lognormalin ortalamasının ortancadan büyük olması. HDK deposu 2024 sonunda kapanmıştır (`aktif = 0`): "kapalı depoyu filtrelemeyi unutma" alıştırması.
+- **İK:** yönetici kendine bağlı yabancı anahtar (`yonetici_id → personel`). İşten ayrılma ilk 4 ayda 1,5 kat (gerçekte yeni gelen daha çok ayrılır; bu yüzden gerçekleşen oran hedefin biraz üstünde olabilir, ekranda not olarak yazar). İzin hakkı İş Kanunu md. 53: 1-5 yıl 14, 5-15 yıl 20, 15+ yıl 26 gün; 50 yaş ve üstü en az 20.
+
+### 4.4 Kirli sürüm (`kirlet.js`)
+Temiz tabloların kopyasında seçilen hücreler bozulur ve her biri anahtara yazılır: `satir` (dosyadaki satır no: başlık 1. satır olduğu için dizi indeksi + 2), tablo, birincil anahtar, sütun, tür, temiz ve kirli değer. Yinelenen satırlar ve yetim kayıtlar satır ekler, anahtarda satır olarak durur. `anahtarUygula` anahtarı tersten uygular; testte 3 senaryo × 3 düzeyde veri temiz sürüme **birebir** döner. Bozuk karakter (`Gümüşhane → GÃ¼mÃ¼ÅŸhane`) gerçek hayattaki UTF-8'in cp1252 diye okunması hatasının aynısıdır.
+
+### 4.5 Dışa aktarım (`disa.js`)
+- **CSV:** `;` ayraç, ondalık virgül, UTF-8 BOM: Türkçe Excel çift tıklamayla doğru açar. `=`, `@`, sekme ile ya da arkasından sayı gelmeyen `+`/`-` ile başlayan hücreye `'` eklenir (CSV formül enjeksiyonu); `-1.234,50` gibi sayı metinleri dokunulmadan kalır.
+- **Excel:** metinler `inlineStr` (paylaşılan metin tablosu gerekmez, tek geçişte yazılır), tarihler seri sayı + tarih biçimi (Excel'de gerçek tarih olur, filtrelenir). Formül hücresi yazılmaz. Satır sınırı (1.048.576) aşılacaksa Excel seçeneği kapanır.
+- **SQL:** önce tablolar, sonra veri, **en sonda** `ALTER TABLE … FOREIGN KEY`: ekleme sırası önemsiz olur, yükleme hızlanır. Diyalekt farkları: T-SQL `N'…'`, Oracle `INSERT ALL … SELECT FROM dual` ve `COMMIT`; SQLite `ALTER TABLE … ADD CONSTRAINT` desteklemediği için FK tablo tanımının içinde yazılır; BigQuery yabancı anahtarı zorlamadığı için hiç yazılmaz (ilişki sözlükte anlatılır). Kirli sürüm `_ham` tablolara her şey metin olarak yüklenir: kirli veri tipli sütuna sığmaz, temizlik SQL'de yapılır.
+
+## 5. Kod turu
+
+| Dosya | Ne yapar | Dikkat |
+|---|---|---|
+| `web/js/uret.js` | Tarifi düzeltir, senaryoyu çalıştırır, kontrolleri ve hedefleri toplar, satır sınırını uygular | `SINIR.tarayici` 1,2 M, `SINIR.mcp` 5 M satır |
+| `web/js/senaryolar/*.js` | `tanim` (tablolar, ayarlar, boyutlar, dönem) + `uret` + `kontroller` | Yeni senaryo eklemek = bu üçünü yazmak |
+| `web/js/kirlet.js` | 12 hata türü, `ORAN` (hafif ‰3, orta %1, ağır %3) | Her tür `uygulanabilir` sütunları kendi seçer |
+| `web/js/disa.js` | CSV / Excel / SQL / JSON | Dışa aktarım çekirdekte; web ve MCP aynı baytı üretir |
+| `web/js/worker.js` | `uret` ve `indir` mesajları | JSZip worker içinde yan etkili modül olarak yüklenir |
+| `web/js/app.js` | Form, sekmeler, ER şeması ve eğilim SVG'si | Kayıttan gelen her değer `esc()` ile yazılır |
+| `mcp/server.mjs` | 4 araç, `ROOTS` dışına yazmaz, var olanın üzerine yazmaz | `yeniKlasor()` gerçek yolu (`realpath`) denetler: sembolik bağlantıyla dışarı çıkılamaz |
+
+## 6. Sunucu ve yayın
+
+Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varlık olarak `sentetik.ysfdurak.com`'a yayınlanır; başlıklar `web/_headers`'tan gelir, `.assetsignore` test ve kaynak dosyaları dışarıda bırakır. VPS gerekmez: kalıcı veri, giriş ya da sürekli çalışan iş yok.
+
+## 7. Testler
+
+`cd mcp && npm test` → 11 test, ~25 sn.
+
+| Test | Ne kanıtlar |
+|---|---|
+| Tekrar üretilebilirlik | Aynı tarif = aynı SHA-256; farklı tohum farklı; ayar alt tohumu korur |
+| 3 senaryo × 50 tohum | Hiçbir kontrolde ihlal yok (150 üretim) |
+| Gerçekçilik | Hedefler toleransta, Kasım > ortalama×1,2, Ocak < ortalama, bayram < bayram öncesi×0,75, Efsane Cuma > Kasım günü×2, İstanbul payı nüfusa ±1,5 puan |
+| Takvim | Efsane Cuma 2025/2026, bayram günleri, 29 Ekim ve bayram iş gününden düşülür, 2019 reddedilir, geçersiz tarih varsayılana düşer |
+| Kirli sürüm | Anahtardaki her değer dosyada gerçekten var; anahtar uygulanınca temiz sürüm (9 durum) |
+| CSV / Excel | BOM, formül koruması, formül hücresi yok, tarih hücresi |
+| SQL | SQLite'ta gerçekten çalışır, `PRAGMA foreign_key_check` boş, `_ham` yüklenir, 6 diyalekt üretilir; Sorgu Haritası örnek raporu 4 aktif depo döndürür |
+| Gizlilik | TC/telefon/IBAN sütunu yok, e-postalar `.test` ve benzersiz |
+| Hız | 100 bin sipariş (~360 bin satır) < 10 sn |
+| MCP | 4 araç, web ile bayt bayt aynı CSV, üzerine yazmama, izinli klasör dışı, dönem sınırı |
+
+Elle (bu oturumda): PostgreSQL 16'da betik yüklendi ve Sorgu Haritası örnek sorgusu çalıştı; LibreOffice Excel dosyalarını açtı; 390 ve 1350 px'te taşma yok, konsol hatası yok, koyu tema.
+
+**Örneklem testi (her sürümde):**
+
+| Adım | Beklenen |
+|---|---|
+| Sayfayı aç | Örnek e-ticaret seti kendiliğinden üretilir, "Bütünlük kontrollerinin hepsi geçti" |
+| İK seç, Ağır kirlilik, Üret | Cevap anahtarı sekmesinde satır no ile hatalar |
+| Zip indir, `temiz/csv/siparis.csv`'yi Excel'de aç | Türkçe karakterler doğru, tarihler sütun olarak |
+| Başlangıç 2019-01-01 | Açık hata iletisi, üretim yok |
+| Canlıda `curl -I` | `content-security-policy` ve `strict-transport-security` başlıkları |
+
+**Burada bir test daha yapalım:** Gerçek Microsoft Excel'de (Windows) `.xlsx` ve CSV açılışı denenmedi; LibreOffice ile denendi. Windows'ta bir kez aç ve tarih sütunlarının tarih olarak geldiğini gör.
+
+## 8. Kullanıcı gözüyle
+
+| Rol | Bulgu | Karar |
+|---|---|---|
+| İlk kez gelen (telefon) | Form uzun; "Veriyi üret"e basınca sonuç ~1.600 px aşağıda kalıyor, bir şey olmadı sanılıyor | Üretimden sonra telefonda sonuca kaydırılır; başlığın altına "Örnek hazır: … Sonuca git ↓" bağlantısı |
+| Tasarımcı (telefon) | Doğrulama tablosunda Hedef ve İhlal sütunları ekran dışında | Ad sütunu kırılır, sayılar ve durum etiketi tek satırda görünür |
+| Yönetici / eğitmen | "Veriye neden güveneyim?" | Doğrulama sekmesi: hedef / gerçekleşen / durum ve 20+ bütünlük kontrolü |
+| Alan uzmanı (depo şefi) | Verim 85 hedefinin tanımı belirsiz; gece vardiyası aynı verimde olamaz | Hedef "sabah vardiyası deneyimli personel" olarak tanımlandı; akşam %97, gece %90; deneyim eğrisi |
+| Alan uzmanı (İK) | Yıllık izin her çalışana aynı gün sayısı olamaz | İş Kanunu md. 53'e göre kıdem ve yaş |
+| Alan uzmanı (e-ticaret) | İlk aylarda bir müşteri onlarca sipariş veriyordu | Dönem öncesi kayıtlı müşteri tabanı |
+| İngilizce kullanıcı | Yüzde "%19.83" yazıyordu | EN'de "19.83%" |
+
+Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı mı" diye sorar, "bu sahada böyle olur mu" ve "telefonda sonucu görebiliyor muyum" diye sormaz.
+
+## 9. Bilinen sınırlar ve sonraki adımlar
+
+- Dönem 2020-2027 (bayram tablosu). 2028 için Diyanet tarihleri eklenmeli.
+- Konum il düzeyinde; **ilçe yok** (kapsam belgesinde il+ilçe yazıyordu, düzeltildi). İlçe eklemek için TÜİK ilçe nüfusu gerekir. **Şöyle daha iyi olur:** önce yalnız büyük 5 ilin ilçeleri.
+- Tarayıcıda 1,2 milyon satır sınırı (bellek); daha büyüğü MCP ile.
+- Senaryo eklemek kolay ama elle; "kendi şemanı tanımla" yok (bilinçli: tutarlılık kuralları senaryoya özgü).
+- Sonraki: Kesit SQL'e "bu setle çalış" bağlantısı, Power BI şablonu (.pbit) ile birlikte paket.
+
+## 10. Mülakat soruları
+
+**Neden gerçek veriyi maskelemek yerine sıfırdan üretiyorsun?** Maskeleme gerçek dağılımı ve bazen gerçek kişiyi taşır (nadir bir il + yaş + meslek kişiyi tanıtabilir). Üretilen veride gerçek kişi yoktur, istenen özellik (iade oranı, mevsim) ayarlanabilir ve tohumla herkes aynı veriyi alır.
+
+**Aynı tohum neden aynı veriyi veriyor; bir ayarı değiştirince neden her şey değişmiyor?** Rastgelelik tohumdan türetilen deterministik bir dizi. Her tablo ana tohum + tablo adının karmasından kendi alt akışını alır; iade ayarı yalnız iade akışının çağrı sayısını değiştirir.
+
+**Verinin gerçekçi olduğunu nasıl kanıtlıyorsun?** Hedef/gerçekleşen tablosu ve testler: hedef oranlar toleransta, Kasım zirvesi, bayram düşüşü, il payı nüfusla orantılı. Bütünlük için 150 farklı üretimde sıfır ihlal.
+
+**Kirli sürümün cevap anahtarı doğru mu, nasıl bilirsin?** Anahtardaki her kirli değer dosyada aynen var (test) ve anahtar tersten uygulanınca veri temiz sürüme birebir dönüyor (test). Anahtar eksik olsaydı geri dönüş tutmazdı.
+
+**Excel dosyasını kütüphanesiz nasıl yazdın?** .xlsx bir zip; içinde çalışma kitabı, sayfalar ve stil XML'leri var. Metni hücre içinde (`inlineStr`), tarihi seri sayı + tarih biçimiyle yazdım. Böylece paylaşılan metin tablosu gerekmedi ve tek geçişte yazıldı.
+
+**SQL betiğinde yabancı anahtarlar neden en sonda?** Tablo oluşturma sırasında FK olsaydı veri ekleme sırası tam doğru olmalıydı (kendine bağlı `yonetici_id` bunu zorlaştırır). Sonda eklenince sıra önemsiz olur ve veritabanı tüm veriyi bir kez denetler.
+
+**CSV formül enjeksiyonu nedir?** `=HYPERLINK(...)` ile başlayan bir hücre Excel'de formül olarak çalışır. Kullanıcıdan ya da kirli veriden gelen metin başına `'` eklenerek düz metne çevrilir; negatif sayı metni (`-1.234,50`) bozulmasın diye ayrı kural var.
+
+**Depoda verim neden ilk denemede 64 çıktı?** Görev süresi lognormal; ortalaması ortancadan büyük. Ayrıca görevler arasında boşluk var. Hedef verimi ortancaya koymak yetmedi; boşluk ve dağılım etkisini hesaba katan bir kalibrasyon formülü yazdım ve testle hedefin toleransında kaldığını doğruladım.
+
+**Neden sunucu yok?** Kalıcı veri, giriş, paylaşım yok; üretim tarayıcıda 1-2 sn. Sunucu hem maliyet hem "veri nereye gidiyor" sorusu getirirdi. Büyük üretim ihtiyacı MCP ile kullanıcının kendi bilgisayarında karşılanıyor.
+
+## 11. Kendini test et
+
+<details><summary>1. Tarayıcıda 250 bin satır üretilirken sayfa neden donmaz?</summary>Üretim Web Worker'da çalışır; ana iş parçacığı yalnız ilerleme mesajlarını ve özeti alır.</details>
+<details><summary>2. Anahtardaki <code>satir</code> neden dizi indeksinden 2 fazla?</summary>Dosyada 1. satır başlık; satır numaraları 1'den başlar. İndeks 0 → dosya satırı 2.</details>
+<details><summary>3. Kirli sürüm SQL'de neden <code>_ham</code> tablolara gider?</summary>Kirli değerler (metin olarak sayı, farklı tarih biçimi) tipli sütuna yüklenemez; her şey metin olarak yüklenir, temizlik SQL'de yapılır.</details>
+<details><summary>4. 2019 dönemi neden reddediliyor?</summary>Bayram tarihleri 2020-2027 için tanımlı; dışarısında sessizce yanlış (bayramsız) veri üretmek yerine açık hata verilir.</details>
+<details><summary>5. MCP sunucusu sembolik bağlantıyla izinli klasör dışına yazabilir mi?</summary>Hayır; hedefin üst klasörü <code>realpath</code> ile çözülür ve izinli köklerle karşılaştırılır.</details>
+
+## 12. Elle yapılacak alıştırma
+
+**Değişiklik:** `web/js/sozluk.js` içinde `KARGO` listesine yeni bir (kurgusal) kargo firması ekle ve ağırlığını ver. Sonra `cd mcp && npm test` çalıştır: tekrar üretilebilirlik testi yine geçmeli, ama gonderi tablosunun içeriği değişmiş olmalı (neden müşteri tablosu değişmedi? → alt tohum).
+
+**5 dakikalık demo akışı:**
+1. Sayfa açılır açılmaz örnek set: "26 bin satır, bütünlük kontrolleri geçti."
+2. Eğilim sekmesi: Kasım zirvesi, bayram düşüşleri: "Rastgele değil, Türkiye takvimi."
+3. Kirlilik Ağır → Önizleme'de kirli hücreler işaretli → Cevap anahtarı: "Alıştırmanın cevabı hazır."
+4. Zip indir, SQL'i aç: tablo + veri + yabancı anahtar.
+5. MCP: Claude'a "depo verisi üret" de, klasörde aynı yapı.
+
+## 13. Değişiklik günlüğü
+
+- **2026-11-26 · 0.1.0:** İlk sürüm. Kullanıcı gözüyle inceleme sonrası: telefonda sonuca kaydırma ve "Sonuca git" bağlantısı, doğrulama tablosunun telefona sığması, EN yüzde biçimi, geçersiz tarihlerin varsayılana düşmesi, iki öznitelik kaçışı (güvenlik taraması).

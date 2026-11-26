@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sentetik Veri Atölyesi · Türkiye'ye uygun, tutarlı sentetik veri setleri</title>
+<meta name="description" content="E-ticaret, depo operasyonu ve İK için tabloları birbiriyle tutarlı sentetik veri setleri üretin; isterseniz bilerek kirletilmiş sürüm ve cevap anahtarıyla. CSV, Excel, SQL (6 diyalekt), JSON. Veri tarayıcınızdan çıkmaz.">
+<link rel="canonical" href="https://sentetik.ysfdurak.com/">
+<link rel="alternate" hreflang="tr" href="https://sentetik.ysfdurak.com/">
+<link rel="alternate" hreflang="en" href="https://sentetik.ysfdurak.com/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://sentetik.ysfdurak.com/">
+<meta property="og:title" content="Sentetik Veri Atölyesi">
+<meta property="og:description" content="Türkiye'ye uygun, tutarlı sentetik veri setleri; kirli sürüm ve cevap anahtarıyla.">
+<meta property="og:url" content="https://sentetik.ysfdurak.com/">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B6478'/%3E%3Cg fill='%23fff'%3E%3Crect x='6' y='7' width='20' height='4' rx='1'/%3E%3Crect x='6' y='14' width='9' height='4' rx='1'/%3E%3Crect x='17' y='14' width='9' height='4' rx='1' opacity='.55'/%3E%3Crect x='6' y='21' width='13' height='4' rx='1'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="bar" aria-label="Bağlantılar">
+    <a href="https://github.com/ysfdurak/sentetik-veri-atolyesi/blob/main/docs/MCP.md" data-i18n="foot.mcp">Claude ile kullan (MCP)</a>
+    <a href="https://github.com/ysfdurak/sentetik-veri-atolyesi" data-i18n="foot.kaynak">Kaynak kod</a>
+    <button id="langSwitch" class="link" type="button" data-i18n="lang">English</button>
+  </nav>
+  <header class="top">
+    <h1 data-i18n="brand">Sentetik Veri Atölyesi</h1>
+    <p class="lead" data-i18n="lead"></p>
+    <a class="sonucaGit" id="sonucaGit" href="#sonuc" hidden></a>
+  </header>
+
+  <main class="grid">
+    <form class="ayar" id="ayar" autocomplete="off" novalidate>
+      <fieldset><legend data-i18n="ay.senaryo">Senaryo</legend><div class="kartlar" id="senaryolar"></div></fieldset>
+      <fieldset><legend data-i18n="ay.boyut">Boyut</legend><div class="seg" id="boyut" role="radiogroup"></div>
+        <label class="ozel" id="ozelKutu" hidden><span id="ozelEtiket"></span> <input type="number" id="ozelSayi" min="10" step="100" inputmode="numeric"></label></fieldset>
+      <fieldset class="iki"><legend data-i18n="ay.donem">Dönem</legend>
+        <label><span data-i18n="ay.bas">Başlangıç</span><input type="date" id="bas" min="2020-01-01" max="2027-12-31"></label>
+        <label><span data-i18n="ay.bit">Bitiş</span><input type="date" id="bit" min="2020-01-01" max="2027-12-31"></label></fieldset>
+      <fieldset><legend data-i18n="ay.mevsim">Mevsimsellik</legend><div class="seg" id="mevsim" role="radiogroup"></div></fieldset>
+      <fieldset><legend data-i18n="ay.ozel">Senaryo ayarları</legend><div class="ozelAyar" id="ozelAyar"></div></fieldset>
+      <fieldset><legend data-i18n="ay.kirlilik">Kirli sürüm</legend><div class="seg" id="kirlilik" role="radiogroup"></div>
+        <details class="turler" id="turKutu"><summary data-i18n="ay.turler">Hata türleri</summary><div class="cb" id="turler"></div></details></fieldset>
+      <fieldset class="iki"><legend data-i18n="ay.tohum">Tohum</legend>
+        <label><span class="sr" data-i18n="ay.tohum">Tohum</span><input type="number" id="tohum" min="0" step="1" inputmode="numeric"></label>
+        <button type="button" class="btn" id="zar" data-i18n="ay.yeniTohum">Yeni tohum</button></fieldset>
+      <fieldset><legend data-i18n="ay.bicim">Biçimler</legend><div class="cb" id="bicimler"></div>
+        <div class="cb dlist" id="diyalektler"></div></fieldset>
+      <fieldset><legend data-i18n="ay.dil">Sütun adları</legend><div class="seg" id="dil" role="radiogroup"></div></fieldset>
+      <div class="eylem">
+        <button type="submit" class="btn primary" id="uretBtn" data-i18n="btn.uret">Veriyi üret</button>
+        <button type="button" class="btn" id="tarifKaydet" data-i18n="btn.tarifKaydet">Tarifi kaydet</button>
+        <button type="button" class="btn" id="tarifYukle" data-i18n="btn.tarifYukle">Tarif yükle</button>
+        <input type="file" id="tarifDosya" accept=".json,application/json" hidden>
+      </div>
+      <div class="ilerleme" id="ilerleme" hidden><div class="dolu" id="dolu"></div></div>
+      <p class="hata" id="hata" role="alert" hidden></p>
+    </form>
+
+    <section class="sonuc" id="sonuc" aria-live="polite" hidden>
+      <div class="bas">
+        <div><h2 id="ozetBaslik"></h2><p class="m0" id="ozetMetin"></p><p class="muted fs13 m0" id="ozetSure"></p></div>
+        <div class="indir"><button type="button" class="btn primary" id="indirBtn" data-i18n="btn.indir">Zip olarak indir</button><span class="muted fs13" id="indirMsg" role="status"></span></div>
+      </div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="panel" id="panel" role="tabpanel"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="m0" data-i18n="foot.gizlilik"></p>
+    <span>Sentetik Veri Atölyesi · Yusuf Durak · <a href="https://github.com/ysfdurak/sentetik-veri-atolyesi/blob/main/LICENSE.md">PolyForm Shield 1.0.0</a></span>
+    <a href="https://ysfdurak.com">ysfdurak.com</a>
+  </footer>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

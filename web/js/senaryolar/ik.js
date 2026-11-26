@@ -1,0 +1,196 @@
+// İK senaryosu: Yıldız Ev & Yaşam çalışanları, izinler, devamsızlık ve yıllık performans.
+// Yıllık izin hakkı İş Kanunu 53. maddeye göre: 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 iş günü;
+// 18 yaş altı ve 50 yaş üstü için en az 20 gün. İzin günleri hafta sonu, resmî tatil ve bayram sayılmadan hesaplanır.
+// Ücretler temsilîdir: gerçek piyasa verisi değildir, yalnız seviyeler arası oranı göstermek içindir.
+import { Weighted } from '../rng.js';
+import { gunBilgisi, iso, gun, yil, isGunuSay, isGunuEkle } from '../takvim.js';
+import { s, tablo, kisi } from '../ortak.js';
+
+export const tanim = {
+  id: 'ik',
+  ad: { tr: 'İnsan kaynakları', en: 'Human resources' },
+  ozet: { tr: 'Departman, pozisyon, personel, izin, devamsızlık ve performans', en: 'Departments, positions, employees, leave, absence and performance' },
+  ana: { tablo: 'personel', tr: 'çalışan (dönem başı)', en: 'employees (at start)' },
+  boyut: { kucuk: 150, orta: 1000, buyuk: 5000 },
+  donem: ['2023-01-01', '2026-10-31'],
+  ayarlar: [
+    { id: 'devir', tur: 'yuzde', varsayilan: 18, min: 0, max: 80, tr: 'Yıllık çalışan devir oranı', en: 'Yearly employee turnover' },
+    { id: 'taban', tur: 'tl', varsayilan: 30000, min: 5000, max: 500000, tr: 'Dönem başı taban brüt ücret (temsilî)', en: 'Base gross salary at start (illustrative)' },
+    { id: 'zam', tur: 'yuzde', varsayilan: 35, min: 0, max: 100, tr: 'Ocak ayı yıllık zam', en: 'Yearly raise in January' }
+  ],
+  tablolar: () => [
+    tablo('departman', 'department', 'Departmanlar', [s('departman_id', 'int', { pk: true, en: 'department_id' }), s('departman_adi', 'text', { en: 'department_name' }), s('maliyet_merkezi', 'text', { en: 'cost_center' })]),
+    tablo('pozisyon', 'position', 'Pozisyonlar ve temsilî ücret bantları (dönem başı brüt TL)', [s('pozisyon_id', 'int', { pk: true, en: 'position_id' }), s('departman_id', 'int', { fk: 'departman.departman_id', en: 'department_id' }), s('unvan', 'text', { en: 'title' }), s('seviye', 'int', { en: 'level' }), s('ucret_alt', 'dec', { en: 'band_min' }), s('ucret_ust', 'dec', { en: 'band_max' })]),
+    tablo('personel', 'employee', 'Çalışanlar; ayrılanların ayrılış tarihi ve nedeni dolu', [s('personel_id', 'int', { pk: true, en: 'employee_id' }), s('sicil_no', 'text', { en: 'employee_no' }), s('ad', 'text', { en: 'first_name' }), s('soyad', 'text', { en: 'last_name' }), s('cinsiyet', 'text', { en: 'gender' }), s('dogum_tarihi', 'date', { en: 'birth_date' }), s('ise_giris', 'date', { en: 'hired_on' }), s('isten_ayrilis', 'date', { bos: true, en: 'left_on', sonra: 'ise_giris' }), s('ayrilis_nedeni', 'text', { bos: true, en: 'leave_reason' }), s('departman_id', 'int', { fk: 'departman.departman_id', en: 'department_id' }), s('pozisyon_id', 'int', { fk: 'pozisyon.pozisyon_id', en: 'position_id' }), s('yonetici_id', 'int', { bos: true, fk: 'personel.personel_id', en: 'manager_id' }), s('calisma_ili', 'text', { en: 'work_province' }), s('egitim_durumu', 'text', { en: 'education' }), s('brut_ucret', 'dec', { en: 'gross_salary', aciklama: 'Dönem sonundaki (ya da ayrılıştaki) temsilî brüt ücret' })]),
+    tablo('izin', 'leave', 'İzinler; iş günü sayısı hafta sonu, resmî tatil ve bayram düşülerek hesaplanır', [s('izin_id', 'int', { pk: true, en: 'leave_id' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'employee_id' }), s('izin_turu', 'text', { en: 'leave_type' }), s('baslangic', 'date', { en: 'start_date' }), s('bitis', 'date', { en: 'end_date', sonra: 'baslangic' }), s('is_gunu', 'int', { en: 'working_days' }), s('onay_durumu', 'text', { en: 'approval' })]),
+    tablo('devamsizlik', 'attendance_issue', 'Geç gelme ve mazeretsiz devamsızlık kayıtları', [s('kayit_id', 'int', { pk: true, en: 'record_id' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'employee_id' }), s('tarih', 'date', { en: 'date' }), s('tur', 'text', { en: 'type' }), s('sure_dakika', 'int', { en: 'minutes' })]),
+    tablo('performans', 'performance_review', 'Yıllık performans değerlendirmesi (o yıl en az 6 ay çalışanlar)', [s('degerlendirme_id', 'int', { pk: true, en: 'review_id' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'employee_id' }), s('donem', 'int', { en: 'year' }), s('puan', 'dec', { en: 'score' }), s('hedef_gerceklesme', 'int', { en: 'goal_attainment_pct' }), s('degerlendiren_id', 'int', { bos: true, fk: 'personel.personel_id', en: 'reviewer_id' })])
+  ],
+  gerekce: [
+    'Yıllık izin hakkı kıdeme göre 14/20/26 iş günüdür (İş Kanunu md. 53); 50 yaş üstü en az 20 gün. Hak her yıl işe giriş yıl dönümünde doğar, kullanım çoğunlukla yaz aylarında ve bayram köprülerindedir.',
+    'İzin günleri hafta sonu, resmî tatil ve bayram günleri düşülerek iş günü olarak sayılır.',
+    'Devir oranı departmana göre değişir: depo ve müşteri hizmetlerinde ortalamanın 1,6 katı, diğerlerinde 0,7 katı. Ayrılanın yerine birkaç hafta içinde yeni kişi alınır.',
+    'Ücret bantları temsilîdir (seviye çarpanları 1; 1,35; 1,8; 2,6; 4); her Ocak ayında yıllık zam uygulanır.',
+    'Performans puanı 1-5 arası, ortalama 3,4 civarında normal dağılır; hedef gerçekleşme puanla ilişkilidir.'
+  ],
+  uret
+};
+
+const DEPT = [
+  ['Depo Operasyonu', 'MM-100', 0.34, 1.6], ['Lojistik', 'MM-110', 0.1, 1.0], ['Satış', 'MM-200', 0.14, 1.0], ['Müşteri Hizmetleri', 'MM-210', 0.14, 1.6],
+  ['Finans', 'MM-300', 0.06, 0.7], ['İnsan Kaynakları', 'MM-310', 0.04, 0.7], ['Bilgi Teknolojileri', 'MM-320', 0.08, 0.7], ['Satın Alma', 'MM-330', 0.05, 0.7], ['Pazarlama', 'MM-400', 0.05, 0.7]
+];
+const SEVIYE = [[1, 'Uzman Yardımcısı', 0.42], [2, 'Uzman', 0.33], [3, 'Kıdemli Uzman', 0.15], [4, 'Yönetici', 0.08], [5, 'Direktör', 0.02]];
+const CARPAN = [1, 1.35, 1.8, 2.6, 4];
+// departman devir çarpanlarının ağırlıklı ortalaması 1 olsun diye bölünür
+const DEPT_NORM = DEPT.reduce((a, d) => a + d[2] * d[3], 0) / DEPT.reduce((a, d) => a + d[2], 0);
+const UNVAN_DEPO = { 1: 'Depo Personeli', 2: 'Depo Sorumlusu', 3: 'Vardiya Amiri', 4: 'Depo Müdürü', 5: 'Operasyon Direktörü' };
+const EGITIM = new Weighted(['İlköğretim', 'Lise', 'Ön lisans', 'Lisans', 'Yüksek lisans'], [0.12, 0.38, 0.17, 0.28, 0.05]);
+const AYRILIS = new Weighted(['İstifa', 'İşveren feshi', 'Emeklilik', 'Deneme süresinde ayrılış', 'Sözleşme sonu'], [0.62, 0.15, 0.06, 0.12, 0.05]);
+const CALISMA_ILI = { 'Depo Operasyonu': ['İstanbul', 'Kocaeli', 'Ankara', 'İzmir'], 'Lojistik': ['İstanbul', 'Kocaeli', 'Ankara', 'İzmir'] };
+
+function izinHakki(kidemYil, yas) { const h = kidemYil >= 15 ? 26 : kidemYil >= 5 ? 20 : 14; return yas >= 50 ? Math.max(20, h) : h; }
+
+function uret(ctx) {
+  const { rng, bas, bit, N, ayar, ilerleme } = ctx;
+  const T = Object.fromEntries(tanim.tablolar().map(t => [t.ad, t]));
+  const r = { yap: rng.alt('yapi'), per: rng.alt('personel'), izn: rng.alt('izin'), dev: rng.alt('devamsizlik'), prf: rng.alt('performans') };
+  // departman ve pozisyonlar
+  const poz = [];
+  DEPT.forEach(([ad, mm], di) => {
+    T.departman.satirlar.push([di + 1, ad, mm]);
+    for (const [sv, un] of SEVIYE) {
+      const unvan = ad === 'Depo Operasyonu' ? UNVAN_DEPO[sv] : `${un}${sv >= 4 ? '' : ' (' + ad + ')'}`;
+      const ort = ayar.taban * CARPAN[sv - 1] * (ad === 'Bilgi Teknolojileri' ? 1.25 : ad === 'Depo Operasyonu' && sv === 1 ? 0.85 : 1);
+      const p = { id: poz.length + 1, di, sv, alt: Math.round(ort * 0.85), ust: Math.round(ort * 1.2) };
+      poz.push(p); T.pozisyon.satirlar.push([p.id, di + 1, unvan + (sv >= 4 && ad !== 'Depo Operasyonu' ? ` - ${ad}` : ''), sv, p.alt, p.ust]);
+    }
+  });
+  const deptW = new Weighted(DEPT.map((_, i) => i), DEPT.map(d => d[2]));
+  const sevW = new Weighted(SEVIYE.map(x => x[0]), SEVIYE.map(x => x[2]));
+  const per = T.personel.satirlar; const kisiler = [];
+  const zamOrani = ayar.zam / 100;
+  const yeni = (di, sv, giris) => {
+    const p = kisi(r.per, DEPT[di][0] === 'Depo Operasyonu' ? 0.2 : 0.5);
+    const yas = Math.max(19, Math.min(62, Math.round(r.per.normal(sv >= 4 ? 43 : 33, 8))));
+    const dogum = giris - yas * 365 - r.per.int(0, 364);
+    const pz = poz.find(x => x.di === di && x.sv === sv);
+    const o = { id: kisiler.length + 1, di, sv, giris, cikis: null, dogum, poz: pz, ucret: r.per.float(pz.alt, pz.ust), yon: null };
+    kisiler.push(o);
+    const iller = CALISMA_ILI[DEPT[di][0]] || ['İstanbul'];
+    per.push([o.id, `S${String(o.id).padStart(5, '0')}`, p.ad, p.soyad, p.cins, iso(dogum), iso(giris), null, null, di + 1, pz.id, null, r.per.pick(iller), sv >= 3 ? (r.per.chance(0.7) ? 'Lisans' : 'Yüksek lisans') : EGITIM.pick(r.per), 0]);
+    return o;
+  };
+  // dönem başındaki kadro: her departmanda en az bir yönetici (4) ve bir direktör (5) olur
+  DEPT.forEach((_, di) => { yeni(di, 5, bas - r.per.int(800, 5000)); yeni(di, 4, bas - r.per.int(400, 4000)); });
+  while (kisiler.length < N) { const di = deptW.index(r.per), sv = Math.min(3, sevW.pick(r.per)); yeni(di, sv, bas - Math.round(r.per.exp(1400)) - 1); }
+  // yönetici ataması: departmandaki üst seviyeye
+  const yoneticiAta = (o) => { const ust = kisiler.filter(x => x.di === o.di && x.sv > o.sv && x !== o && (!x.cikis) && x.giris <= o.giris + 400).sort((a, b) => a.sv - b.sv); o.yon = ust.length ? (ust.find(x => x.sv === Math.min(5, o.sv + 1)) || ust[0]).id : null; per[o.id - 1][11] = o.yon; };
+  kisiler.forEach(yoneticiAta);
+  // devir: günlük olasılıkla ayrılış, yerine 2-6 hafta sonra yeni alım (aynı departman ve seviye)
+  const ort = ayar.devir / 100 / 365;
+  for (let g = bas; g <= bit; g++) {
+    const aktif = kisiler.filter(x => !x.cikis && x.giris <= g);
+    for (const o of aktif) {
+      const p = ort * DEPT[o.di][3] / DEPT_NORM * (o.sv >= 4 ? 0.5 : 1) * (g - o.giris < 120 ? 1.5 : 1);
+      if (r.per.chance(p)) {
+        o.cikis = g; const yas = (g - o.dogum) / 365.25;
+        let neden = AYRILIS.pick(r.per); if (neden === 'Emeklilik' && yas < 50) neden = 'İstifa'; if (neden === 'Deneme süresinde ayrılış' && g - o.giris > 60) neden = 'İstifa';
+        per[o.id - 1][7] = iso(g); per[o.id - 1][8] = neden;
+        const gy = g + r.per.int(14, 42);
+        if (gy <= bit) { const n = yeni(o.di, o.sv, gy); yoneticiAta(n); for (const x of kisiler) if (x.yon === o.id && !x.cikis) { x.yon = null; yoneticiAta(x); if (x.yon == null && n.sv > x.sv) { x.yon = n.id; per[x.id - 1][11] = n.id; } } }
+      }
+    }
+    if (ilerleme && (g - bas) % 60 === 0) ilerleme((g - bas) / (bit - bas + 1) * 0.5);
+  }
+  // ücret: her Ocak zam; kişinin son ücreti (dönem sonu ya da ayrılış)
+  for (const o of kisiler) {
+    const son = o.cikis || bit; let u = o.ucret;
+    for (let y = Math.max(yil(o.giris) + 1, yil(bas)); y <= yil(son); y++) if (gun(`${y}-01-01`) > o.giris) u *= 1 + zamOrani * (0.85 + 0.3 * r.per.next());
+    per[o.id - 1][14] = Math.round(u / 10) * 10;
+  }
+  // izinler: her izin yılı (işe giriş yıl dönümünden) hak; yazın ve bayram köprülerinde yoğun
+  let izId = 0, dvId = 0, pfId = 0;
+  const izinTur = new Weighted(['Raporlu', 'Mazeret izni', 'Ücretsiz izin'], [0.7, 0.25, 0.05]);
+  for (const o of kisiler) {
+    const son = o.cikis || bit;
+    // yıllık izin
+    for (let yd = o.giris + 365; yd <= son; yd += 365) {
+      const kidem = Math.floor((yd - o.giris) / 365), yas = (yd - o.dogum) / 365.25, hak = izinHakki(kidem, yas);
+      const yilSon = Math.min(son, yd + 364); if (yilSon < bas) continue;
+      let kalan = Math.round(hak * r.izn.float(0.65, 1)); let parca = 0;
+      while (kalan > 0 && parca < 4) {
+        const n = parca === 3 ? kalan : Math.min(kalan, r.izn.pick([2, 3, 5, 5, 7, 10]));
+        // yaz aylarına ve bayram öncesine ağırlık
+        let basG = null;
+        for (let t = 0; t < 8; t++) {
+          const aday = r.izn.int(Math.max(yd, bas), yilSon);
+          const b = gunBilgisi(aday);
+          if (!b.isGunu) continue;
+          if ((b.ay >= 6 && b.ay <= 8) || b.bayramOncesi || t > 3) { basG = aday; break; }
+        }
+        if (basG == null) break;
+        const bitG = isGunuEkle(basG, n - 1);
+        if (bitG > yilSon) break;
+        T.izin.satirlar.push([++izId, o.id, 'Yıllık izin', iso(basG), iso(bitG), isGunuSay(basG, bitG), r.izn.chance(0.97) ? 'Onaylandı' : 'Reddedildi']);
+        kalan -= n; parca++;
+      }
+    }
+    // diğer izinler (raporlu, mazeret): kişi başına yılda ~2
+    const aySay = Math.max(0, (Math.min(son, bit) - Math.max(o.giris, bas)) / 30.4);
+    const adet = r.izn.poisson(aySay * 0.17);
+    for (let k = 0; k < adet; k++) {
+      const basG = r.izn.int(Math.max(o.giris, bas), Math.min(son, bit)); if (!gunBilgisi(basG).isGunu) continue;
+      const tur = izinTur.pick(r.izn), n = tur === 'Raporlu' ? r.izn.pick([1, 1, 2, 3, 5]) : tur === 'Mazeret izni' ? r.izn.pick([1, 1, 3]) : r.izn.int(5, 20);
+      const bitG = isGunuEkle(basG, n - 1); if (bitG > Math.min(son, bit)) continue;
+      T.izin.satirlar.push([++izId, o.id, tur, iso(basG), iso(bitG), isGunuSay(basG, bitG), 'Onaylandı']);
+    }
+    // devamsızlık: depo ve müşteri hizmetlerinde daha sık geç gelme
+    const sik = DEPT[o.di][3] > 1 ? 0.6 : 0.3;
+    const dv = r.dev.poisson(aySay * sik);
+    for (let k = 0; k < dv; k++) {
+      const g = r.dev.int(Math.max(o.giris, bas), Math.min(son, bit)); if (!gunBilgisi(g).isGunu) continue;
+      const mazeretsiz = r.dev.chance(0.06);
+      T.devamsizlik.satirlar.push([++dvId, o.id, iso(g), mazeretsiz ? 'Mazeretsiz devamsızlık' : 'Geç gelme', mazeretsiz ? 480 : r.dev.pick([5, 10, 15, 20, 30, 45, 60])]);
+    }
+    // performans: dönem içindeki her yıl sonu, o yıl en az 6 ay çalışana
+    for (let y = yil(bas); y <= yil(bit); y++) {
+      const yb = gun(`${y}-01-01`), ys = gun(`${y}-12-31`);
+      if (ys > bit || o.giris > ys - 182 || (o.cikis && o.cikis < ys)) continue;
+      const puan = Math.max(1, Math.min(5, Math.round(r.prf.normal(3.4, 0.6) * 10) / 10));
+      const hedef = Math.max(30, Math.min(140, Math.round(52 + 13 * puan + r.prf.normal(0, 6))));
+      T.performans.satirlar.push([++pfId, o.id, y, puan, hedef, o.yon]);
+      void yb;
+    }
+    if (ilerleme && o.id % 200 === 0) ilerleme(0.5 + 0.5 * o.id / kisiler.length);
+  }
+  T.izin.satirlar.sort((a, b) => a[1] - b[1] || (a[3] < b[3] ? -1 : 1)); T.izin.satirlar.forEach((x, i) => x[0] = i + 1);
+  T.devamsizlik.satirlar.sort((a, b) => a[1] - b[1] || (a[2] < b[2] ? -1 : 1)); T.devamsizlik.satirlar.forEach((x, i) => x[0] = i + 1);
+  const yillik = T.izin.satirlar.filter(x => x[2] === 'Yıllık izin');
+  const donemYil = (bit - bas + 1) / 365.25;
+  const ayrilan = per.filter(x => x[7]).length;
+  const hedefler = [
+    { ad: { tr: 'Dönem başı çalışan sayısı', en: 'Employees at start' }, hedef: N, gercek: kisiler.filter(x => x.giris < bas).length, tur: 'sayi', tol: 0.02 },
+    { ad: { tr: 'Yıllık devir oranı', en: 'Yearly turnover' }, hedef: ayar.devir / 100, gercek: ayrilan / Math.max(1, N) / donemYil, tur: 'oran', tol: 0.25, not: { tr: 'Yeni başlayanların ilk 4 ayda ayrılma olasılığı daha yüksek olduğu için oran hedefin biraz üstünde çıkabilir', en: 'New starters are more likely to leave in their first 4 months, so the rate can be slightly above target' } },
+    { ad: { tr: 'Ortalama performans puanı', en: 'Average performance score' }, hedef: 3.4, gercek: T.performans.satirlar.reduce((a, x) => a + x[3], 0) / Math.max(1, T.performans.satirlar.length), tur: 'sayi', tol: 0.05 },
+    { ad: { tr: 'Yıllık izin kaydı sayısı', en: 'Annual leave records' }, hedef: null, gercek: yillik.length, tur: 'bilgi' }
+  ];
+  return { tablolar: Object.values(T), hedefler };
+}
+
+export function kontroller(T) {
+  const out = []; const say = (ad, f) => { let n = 0; f(() => n++); out.push({ ad, ihlal: n }); };
+  const per = new Map(T.personel.satirlar.map(r => [r[0], r]));
+  const icinde = (pid, d1, d2) => { const p = per.get(pid); return p && d1 >= p[6] && (!p[7] || d2 <= p[7]); };
+  say({ tr: 'İzin, işe girişten önce ya da ayrılıştan sonra', en: 'Leave outside employment dates' }, inc => { for (const r of T.izin.satirlar) if (!icinde(r[1], r[3], r[4]) || r[4] < r[3]) inc(); });
+  say({ tr: 'İzin iş günü sayısı takvimle tutmuyor', en: 'Leave working days do not match the calendar' }, inc => { for (const r of T.izin.satirlar) if (isGunuSay(gun(r[3]), gun(r[4])) !== r[5]) inc(); });
+  say({ tr: 'Yıllık izin kullanımı hakkı aşıyor', en: 'Annual leave used exceeds entitlement' }, inc => {
+    const m = new Map();
+    for (const r of T.izin.satirlar) if (r[2] === 'Yıllık izin' && r[6] === 'Onaylandı') { const p = per.get(r[1]); const k = Math.floor((gun(r[3]) - gun(p[6])) / 365); const key = r[1] + '|' + k; m.set(key, (m.get(key) || 0) + r[5]); }
+    for (const [key, v] of m) { const [pid, k] = key.split('|').map(Number); const p = per.get(pid); const yd = gun(p[6]) + (k) * 365; const yas = (yd - gun(p[5])) / 365.25; if (v > izinHakki(Math.max(1, k), yas)) inc(); }
+  });
+  say({ tr: 'Ayrılış tarihi işe girişten önce', en: 'Left before hired' }, inc => { for (const r of T.personel.satirlar) if (r[7] && r[7] < r[6]) inc(); });
+  say({ tr: 'Kişi kendisinin yöneticisi', en: 'Employee is their own manager' }, inc => { for (const r of T.personel.satirlar) if (r[11] === r[0]) inc(); });
+  say({ tr: 'Devamsızlık çalışma dönemi dışında', en: 'Attendance issue outside employment' }, inc => { for (const r of T.devamsizlik.satirlar) if (!icinde(r[1], r[2], r[2])) inc(); });
+  return out;
+}

@@ -211,4 +211,5 @@ $('langSwitch').addEventListener('click', () => {
 });
 
 cizForm();
+$('ayar').classList.add('hazir');
 uret();

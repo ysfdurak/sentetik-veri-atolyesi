@@ -30,7 +30,8 @@ a { color: var(--accent) }
 .top h1 { font-size: clamp(32px, 4.6vw, 48px); font-weight: 700; line-height: 1.04; letter-spacing: -.02em }
 .lead { color: var(--muted); max-width: 78ch; margin: 10px 0 0 }
 .sonucaGit { display: none; margin-top: 10px; font-weight: 600; font-size: 14px }
-@media (max-width: 960px) { .sonucaGit:not([hidden]) { display: inline-block } }
+/* Telefonda bağlantı açılışta otomatik üretimden sonra belirir: yeri baştan ayrılır ki sayfa kaymasın (CLS). */
+@media (max-width: 960px) { .sonucaGit, .sonucaGit[hidden] { display: block !important; min-height: 2.9em } .sonucaGit[hidden] { visibility: hidden } }
 .grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 24px; align-items: start }
 
 /* ayar formu */
@@ -140,3 +141,13 @@ footer p { flex-basis: 100% }
 .tablo.dar td:first-child, .tablo.dar th:first-child { white-space: normal; overflow-wrap: anywhere }
 .tablo.dar td.say, .tablo.dar th { white-space: nowrap }
 .durum { white-space: nowrap }
+
+/* İlk çizimden önce formdaki, JavaScript'in doldurduğu kutuların yeri ayrılır (CLS).
+   Değerler varsayılan senaryonun telefon/masaüstü yükseklikleridir; ilk çizimden sonra .hazir ile kalkar. */
+.ayar:not(.hazir) #senaryolar { min-height: 217px }
+.ayar:not(.hazir) #boyut { min-height: 45px }
+.ayar:not(.hazir) #mevsim, .ayar:not(.hazir) #kirlilik, .ayar:not(.hazir) #dil { min-height: 31px }
+.ayar:not(.hazir) #bicimler { min-height: 20px }
+.ayar:not(.hazir) #ozelAyar { min-height: 254px }
+.ayar:not(.hazir) #turler { min-height: 142px }
+@media (max-width: 960px) { .ayar:not(.hazir) #turler { min-height: 287px } }

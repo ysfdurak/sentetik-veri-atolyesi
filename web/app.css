@@ -151,3 +151,7 @@ footer p { flex-basis: 100% }
 .ayar:not(.hazir) #ozelAyar { min-height: 254px }
 .ayar:not(.hazir) #turler { min-height: 142px }
 @media (max-width: 960px) { .ayar:not(.hazir) #turler { min-height: 287px } }
+
+/* Ortak arayüz: başlık bağlantıları telefonda rahat dokunulsun (ysfdurak.com docs/ORTAK_ARAYUZ.md; ajan telefon personası 32 px altını bulgu sayar) */
+.bar a, .bar button { display: inline-flex; align-items: center; min-height: 32px }
+@media (pointer: coarse) { .bar a, .bar button { min-height: 44px } }

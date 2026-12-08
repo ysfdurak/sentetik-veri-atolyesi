@@ -1,6 +1,6 @@
 {
   "name": "sentetik-veri-atolyesi-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Sentetik Veri Atölyesi MCP sunucusu: Türkiye'ye uygun, ilişkisel olarak tutarlı sentetik veri setleri (temiz + kirli + cevap anahtarı) üretir (stdio, yerel)",

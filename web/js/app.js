@@ -100,7 +100,7 @@ function onizleme() {
   let h = `<div class="arac"><label>${esc(L('on.tablo'))} <select id="tabloSec">${o.tablolar.map(x => `<option value="${esc(x.ad)}"${x.ad === t.ad ? ' selected' : ''}>${esc(tAd(x))} (${sayi(x.n)})</option>`).join('')}</select></label>`;
   if (o.kirli) h += `<div class="seg" role="radiogroup"><button type="button" role="radio" class="segb" aria-checked="${!kirli}" data-surum="temiz">${esc(L('on.temiz'))}</button><button type="button" role="radio" class="segb" aria-checked="${!!kirli}" data-surum="kirli">${esc(L('on.kirli'))}</button></div>`;
   h += `</div><p class="muted fs13 m0">${esc(t.aciklama)} · ${esc(L('on.ilk', { n: Math.min(100, rows.length), t: sayi(n) }))}${kirli ? ' · ' + esc(L('on.kirliIpucu')) : ''}</p>`;
-  h += `<div class="tablo"><table><thead><tr><th>#</th>${t.sutunlar.map(c => `<th title="${esc(c.tur)}">${esc(sAd(c))}${c.pk ? ' <i>PK</i>' : c.fk ? ' <i>FK</i>' : ''}</th>`).join('')}</tr></thead><tbody>`;
+  h += `<div class="tablo" tabindex="0"><table><thead><tr><th>#</th>${t.sutunlar.map(c => `<th title="${esc(c.tur)}">${esc(sAd(c))}${c.pk ? ' <i>PK</i>' : c.fk ? ' <i>FK</i>' : ''}</th>`).join('')}</tr></thead><tbody>`;
   rows.forEach((r, ri) => {
     const satirIsaret = isaret.get(ri + ':-1');
     h += `<tr${satirIsaret ? ` class="kopya" title="${esc(turAdi(satirIsaret.tur, S.lang) + ' · ' + satirIsaret.not)}"` : ''}><td class="no">${ri + 2}</td>${r.map((v, ci) => { const m = isaret.get(ri + ':' + ci); return `<td${m ? ` class="kir" title="${esc(turAdi(m.tur, S.lang))} · ${esc(L('an.temiz'))}: ${esc(m.temiz == null ? 'NULL' : m.temiz)}"` : ''}${typeof v === 'number' ? ' class="say"' : ''}>${hucre(v, t.sutunlar[ci].tur)}</td>`; }).join('')}</tr>`;
@@ -162,7 +162,7 @@ function anahtar() {
   let h = `<p class="m0">${esc(L('an.kullan'))}</p><div class="chips">${ozet.map(([k, v]) => `<button type="button" class="chip${S.anFiltre === k ? ' on' : ''}" data-anfiltre="${k}">${esc(turAdi(k, S.lang))} <b>${sayi(v)}</b></button>`).join('')}${S.anFiltre ? `<button type="button" class="chip" data-anfiltre="">${esc(L('an.hepsi'))}</button>` : ''}</div>`;
   const list = o.kirli.anahtar.filter(a => !S.anFiltre || a.tur === S.anFiltre).slice(0, 200);
   h += `<p class="muted fs13 m0">${esc(L('an.ilk', { n: list.length, t: sayi(S.anFiltre ? o.kirli.ozet[S.anFiltre] : o.kirli.toplam) }))}</p>`;
-  h += `<div class="tablo"><table><thead><tr><th>${esc(L('an.satir'))}</th><th>${esc(L('an.tablo'))}</th><th>PK</th><th>${esc(L('an.sutun'))}</th><th>${esc(L('an.filtre'))}</th><th>${esc(L('an.temiz'))}</th><th>${esc(L('an.kirli'))}</th><th>${esc(L('an.not'))}</th></tr></thead><tbody>`;
+  h += `<div class="tablo" tabindex="0"><table><thead><tr><th>${esc(L('an.satir'))}</th><th>${esc(L('an.tablo'))}</th><th>PK</th><th>${esc(L('an.sutun'))}</th><th>${esc(L('an.filtre'))}</th><th>${esc(L('an.temiz'))}</th><th>${esc(L('an.kirli'))}</th><th>${esc(L('an.not'))}</th></tr></thead><tbody>`;
   for (const a of list) h += `<tr><td class="say">${a.satir}</td><td>${esc(a.tablo)}</td><td class="say">${esc(a.pk)}</td><td>${esc(a.sutun || '—')}</td><td>${esc(turAdi(a.tur, S.lang))}</td><td>${a.sutun ? hucre(a.temiz) : ''}</td><td class="kir">${a.sutun ? hucre(a.kirli) : ''}</td><td class="muted">${esc(a.not)}</td></tr>`;
   return h + '</tbody></table></div>';
 }

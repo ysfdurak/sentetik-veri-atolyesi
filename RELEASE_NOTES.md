@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## 0.1.1 · 8 Aralık 2026 (ortak arayüz)
+
+- **Klavye.** Yana kayan önizleme tabloları klavyeyle odaklanıp kaydırılabiliyor (axe: scrollable-region-focusable).
+- **Dokunma alanı.** Başlık bağlantıları telefonda 44 px.
+
 ## 0.1.0 · Kasım 2026 (ilk sürüm)
 
 - Üç senaryo: e-ticaret (8 tablo), depo operasyonu (6 tablo), İK (6 tablo); küçük/orta/büyük ve özel boyut.

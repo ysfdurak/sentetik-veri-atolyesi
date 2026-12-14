@@ -2,7 +2,7 @@
 // Ana sayfaya yalnız özet, önizleme (ilk 100 satır), doğrulama ve eğilim gönderilir; zip istenince burada kurulur.
 import '../vendor/jszip.min.js';
 import { uret } from './uret.js';
-import { zip, sozlukMd, sonucBaslik } from './paket.js';
+import { zip, sozlukMd, sonucBaslik, paketAdi } from './paket.js';
 import { ayAnahtari, gun, iso } from './takvim.js';
 
 const JSZip = self.JSZip;
@@ -46,8 +46,10 @@ self.onmessage = async (ev) => {
     } else if (m.tur === 'indir') {
       if (!son) throw Object.assign(new Error('yok'), { code: 'yok' });
       const dil = m.secenek && (m.secenek.dil === 'en' || m.secenek.dil === 'tr') ? m.secenek.dil : son.tarif.dil;
-      const bytes = await zip({ ...son, tarif: { ...son.tarif, dil } }, m.secenek, JSZip);
-      self.postMessage({ tur: 'zip', id: m.id, bytes, ad: `sentetik-${son.tarif.senaryo}-${son.tarif.tohum}.zip` }, [bytes.buffer]);
+      // yüzde tam sayı değiştikçe gönderilir (ana sayfaya ileti yağmuru olmasın)
+      let sonP = -1;
+      const bytes = await zip({ ...son, tarif: { ...son.tarif, dil } }, m.secenek, JSZip, p => { const y = Math.floor(p * 100); if (y !== sonP) { sonP = y; self.postMessage({ tur: 'paketIlerleme', id: m.id, p: y }); } });
+      self.postMessage({ tur: 'zip', id: m.id, bytes, ad: `${paketAdi(son.tarif, dil)}.zip` }, [bytes.buffer]);
     }
   } catch (e) {
     self.postMessage({ tur: 'hata', id: m.id, code: (e && e.code) || 'internal', max: e && e.max, message: String(e && e.message || e) });

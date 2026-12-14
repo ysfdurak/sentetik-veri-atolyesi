@@ -5,44 +5,56 @@ import { SENARYOLAR } from './uret.js';
 import { t as tt, turAdi, metin, kontrolAdi } from './i18n.js';
 
 export const BICIMLER = ['csv', 'xlsx', 'sql', 'json'];
+// S41: İngilizce pakette dosya ve klasör adları da İngilizcedir (eskiden tarif.json, eticaret.xlsx, *_ham.sql, sentetik-*.zip kalıyordu).
+// Yüklemede ad önemli değil: "Tarif yükle" ve MCP her iki adla kaydedilmiş tarifi okur.
+const SENARYO_DOSYA = { eticaret: 'ecommerce', depo: 'warehouse', ik: 'hr' };
+export const dosyaAdlari = (senaryo, dil) => dil === 'en'
+  ? { kok: 'synthetic', senaryo: SENARYO_DOSYA[senaryo] || senaryo, tarif: 'recipe.json', temiz: 'clean', kirli: 'dirty', ham: '_raw', anahtar: 'error_key.csv' }
+  : { kok: 'sentetik', senaryo, tarif: 'tarif.json', temiz: 'temiz', kirli: 'kirli', ham: '_ham', anahtar: 'hata_anahtari.csv' };
+export const paketAdi = (tarif, dil = tarif.dil) => { const a = dosyaAdlari(tarif.senaryo, dil); return `${a.kok}-${a.senaryo}-${tarif.tohum}`; };
 
 // Dosya listesi: [{ yol, icerik (string | Uint8Array) }]. xlsx için JSZip gerekir.
-export async function dosyalar(sonuc, secenek, JSZip) {
+export async function dosyalar(sonuc, secenek, JSZip, ilerleme = null) {
   const { tarif } = sonuc; const dil = tarif.dil;
   const L = (k, p) => tt(dil, k, p);
   const bic = new Set((secenek.bicimler && secenek.bicimler.length ? secenek.bicimler : ['csv', 'xlsx', 'sql']).filter(b => BICIMLER.includes(b)));
   const diy = (secenek.diyalektler && secenek.diyalektler.length ? secenek.diyalektler : ['tsql']).filter(d => DIYALEKTLER.includes(d));
   const csvOpt = { ayirici: dil === 'en' ? ',' : ';', ondalik: dil === 'en' ? 'nokta' : 'virgul', dil };
-  const kok = `sentetik-${tarif.senaryo}-${tarif.tohum}`;
+  const A = dosyaAdlari(tarif.senaryo, dil), kok = paketAdi(tarif, dil);
   const out = [];
+  // S66: her dosyadan sonra ilerleme (zip kurulurken ekranda yüzde görünsün; eskiden yalnız "Paketleniyor…" yazıyordu)
+  const surumSay = sonuc.kirli ? 2 : 1, tabloSay = sonuc.tablolar.length;
+  const toplam = 2 + surumSay * ((bic.has('csv') ? tabloSay : 0) + (bic.has('json') ? tabloSay : 0) + (bic.has('sql') ? diy.length : 0) + (bic.has('xlsx') ? 1 : 0)) + (sonuc.kirli ? 1 : 0);
+  const ekle = f => { out.push(f); if (ilerleme) ilerleme(Math.min(1, out.length / toplam)); };
   const baslik = `${L('brand')} ${sonucBaslik(sonuc, dil)}`;
   const notlar = [];
-  out.push({ yol: `${kok}/README.md`, icerik: sozlukMd(sonuc, { bic, diy, dil, notlar }) });
+  ekle({ yol: `${kok}/README.md`, icerik: sozlukMd(sonuc, { bic, diy, dil, notlar }) });
   // tarif.json "Tarifi kaydet" ile aynı alanları taşır: yüklenince biçim ve diyalekt seçimi de geri gelir
-  out.push({ yol: `${kok}/tarif.json`, icerik: JSON.stringify({ ...tarif, bicimler: [...bic], diyalektler: diy }, null, 2) + '\n' });
+  ekle({ yol: `${kok}/${A.tarif}`, icerik: JSON.stringify({ ...tarif, bicimler: [...bic], diyalektler: diy }, null, 2) + '\n' });
   const surumler = [['temiz', sonuc.tablolar, false]];
   if (sonuc.kirli) surumler.push(['kirli', sonuc.kirli.tablolar, true]);
   for (const [klasor, tablolar, ham] of surumler) {
-    const kl = dil === 'en' ? (klasor === 'temiz' ? 'clean' : 'dirty') : klasor;
+    const kl = klasor === 'temiz' ? A.temiz : A.kirli;
     const tad = t => dil === 'en' ? t.en : t.ad;
-    if (bic.has('csv')) for (const t of tablolar) out.push({ yol: `${kok}/${kl}/csv/${tad(t)}.csv`, icerik: csv(t, csvOpt) });
-    if (bic.has('json')) for (const t of tablolar) out.push({ yol: `${kok}/${kl}/json/${tad(t)}.json`, icerik: json(t, dil) });
-    if (bic.has('sql')) for (const d of diy) out.push({ yol: `${kok}/${kl}/sql/${tarif.senaryo}_${d}${ham ? '_ham' : ''}.sql`, icerik: sql(tablolar, d, { dil, ham, baslik }) });
+    if (bic.has('csv')) for (const t of tablolar) ekle({ yol: `${kok}/${kl}/csv/${tad(t)}.csv`, icerik: csv(t, csvOpt) });
+    if (bic.has('json')) for (const t of tablolar) ekle({ yol: `${kok}/${kl}/json/${tad(t)}.json`, icerik: json(t, dil) });
+    if (bic.has('sql')) for (const d of diy) ekle({ yol: `${kok}/${kl}/sql/${A.senaryo}_${d}${ham ? A.ham : ''}.sql`, icerik: sql(tablolar, d, { dil, ham, baslik }) });
     if (bic.has('xlsx')) {
       // S55: kirli Excel'in son sayfası cevap anahtarıdır; yalnız Excel seçen de anahtarı alır
       const sayfalar = ham ? [...tablolar, anahtarTablo(sonuc.kirli, dil)] : tablolar;
-      if (xlsxUygun(sayfalar) && JSZip) out.push({ yol: `${kok}/${kl}/${tarif.senaryo}${ham ? '_' + kl : ''}.xlsx`, icerik: await xlsx(JSZip, sayfalar, dil) });
+      if (xlsxUygun(sayfalar) && JSZip) ekle({ yol: `${kok}/${kl}/${A.senaryo}${ham ? '_' + kl : ''}.xlsx`, icerik: await xlsx(JSZip, sayfalar, dil) });
       else if (!notlar.includes(L('pk.xlsxBuyuk'))) notlar.push(L('pk.xlsxBuyuk'));
     }
   }
-  if (sonuc.kirli) out.push({ yol: `${kok}/${dil === 'en' ? 'dirty' : 'kirli'}/${dil === 'en' ? 'error_key' : 'hata_anahtari'}.csv`, icerik: anahtarCsv(sonuc.kirli, csvOpt) });
+  if (sonuc.kirli) ekle({ yol: `${kok}/${A.kirli}/${A.anahtar}`, icerik: anahtarCsv(sonuc.kirli, csvOpt) });
   if (notlar.length) out[0].icerik = sozlukMd(sonuc, { bic, diy, dil, notlar });
   return out;
 }
-export async function zip(sonuc, secenek, JSZip) {
+// ilerleme(p): 0-1; dosyaların hazırlanması ilk %60, sıkıştırma son %40
+export async function zip(sonuc, secenek, JSZip, ilerleme = null) {
   const z = new JSZip();
-  for (const f of await dosyalar(sonuc, secenek, JSZip)) z.file(f.yol, f.icerik);
-  return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  for (const f of await dosyalar(sonuc, secenek, JSZip, ilerleme && (p => ilerleme(0.6 * p)))) z.file(f.yol, f.icerik);
+  return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } }, ilerleme && (m => ilerleme(0.6 + 0.4 * m.percent / 100)));
 }
 export function sonucBaslik(sonuc, dil) {
   const { tarif, tanim } = sonuc;

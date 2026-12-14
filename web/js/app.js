@@ -4,11 +4,11 @@ import { t as tt, turAdi, metin, notYaz, kontrolAdi } from './i18n.js';
 import { SENARYOLAR, tarifDuzelt, tarifSorunlari, varsayilanDonem } from './uret.js';
 import { TURLER, ORAN, SATIR_ORAN } from './kirlet.js';
 import { DIYALEKTLER, adCevir } from './disa.js';
-import { fmtH, yuzde } from './paket.js';
+import { fmtH, yuzde, dosyaAdlari } from './paket.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* yok */ } } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* yok */ } }, sil(k) { try { localStorage.removeItem(k); } catch { /* yok */ } } };
 const qs = new URLSearchParams(location.search).get('lang');
 const S = { lang: qs === 'en' || qs === 'tr' ? qs : (store.get('sva.lang') || 'tr'), senaryo: 'eticaret', boyut: 'kucuk', ozel: null, mevsim: 1, kir: 'hafif', turler: new Set(TURLER), dil: 'tr', bicim: new Set(['csv', 'xlsx', 'sql']), diy: new Set(['tsql']), ozet: null, tab: 'onizleme', tablo: null, surum: 'temiz', anFiltre: '', req: 0, ayar: {}, bayat: false, paket: false };
 const L = (k, p) => tt(S.lang, k, p);
@@ -44,7 +44,29 @@ function cizForm() {
   $('donemNot').hidden = !tn.donemBoyut;
   if (!$('tohum').value) $('tohum').value = 2026;
   $('langSwitch').setAttribute('lang', S.lang === 'tr' ? 'en' : 'tr');
-  bayatKontrol();
+  bayatKontrol(); ayarKaydet();
+}
+// S67: form ayarları bu tarayıcıda saklanır; sayfa yenilenince geri gelir (sunucuya gitmez). Saklanan ayar bozulmuşsa ya da
+// bu sürümde geçersizse sayfa varsayılanlarla açılır ve bunu söyler (hata defteri: hatırlanan bozuk ayar açılışı kilitlememeli).
+const AYAR_KAYIT = 'sva.ayar';
+let geriYuklendi = false;
+function ayarKaydet() { if (geriYuklendi) store.set(AYAR_KAYIT, JSON.stringify({ h: formHam(), bicim: [...S.bicim], diy: [...S.diy] })); }
+function ayarGeriYukle() {
+  const ham = store.get(AYAR_KAYIT); let msg = '';
+  if (ham) {
+    try {
+      const { h, bicim, diy } = JSON.parse(ham);
+      if (!h || typeof h !== 'object' || tarifSorunlari(h).length) throw new Error('gecersiz');
+      if (Array.isArray(bicim)) S.bicim = new Set(bicim.filter(x => ['csv', 'xlsx', 'sql', 'json'].includes(x)));
+      if (Array.isArray(diy)) S.diy = new Set(diy.filter(x => DIYALEKTLER.includes(x)));
+      const ozel = !['kucuk', 'orta', 'buyuk'].includes(h.boyut);
+      tarifUygula({ ...h, boyut: ozel ? Number(h.boyut) : h.boyut, tohum: Number(h.tohum) });
+      // tarihler o senaryo ve boyutun varsayılanındaysa boyut değişince yine güncellensin
+      const v = varsayilanDonem(S.senaryo, ozel ? h.boyut : S.boyut); if ($('bas').value === v[0] && $('bit').value === v[1]) sonVarsayilan = v;
+      msg = L('ayarGeri');
+    } catch { store.sil(AYAR_KAYIT); msg = L('ayarGeriYok'); }
+  }
+  geriYuklendi = true; return msg;
 }
 // Varsayılan dönemi forma yazar (depoda boyuta bağlı). zorla = false ise yalnız tarihler hâlâ önceki varsayılandaysa
 // (kullanıcı kendi tarihini yazdıysa ezilmez).
@@ -100,6 +122,8 @@ worker.onmessage = (ev) => {
   const m = ev.data; if (m.id !== S.req) return;
   if (m.tur === 'ilerleme') { $('dolu').style.width = Math.round(m.p * 100) + '%'; $('uretBtn').textContent = L('busy', { p: Math.round(m.p * 100) }); return; }
   if (m.tur === 'sonuc') { bitti(); S.paket = false; const kaydir = S.kullanici; S.ozet = m.ozet; S.tablo = (m.ozet.tablolar.find(t => t.ad === m.ozet.tanim.ana.tablo) || m.ozet.tablolar[0]).ad; S.surum = 'temiz'; S.anFiltre = ''; cizSonuc(); bayatKontrol(); if (kaydir && matchMedia('(max-width: 960px)').matches) $('sonuc').scrollIntoView({ block: 'start' }); return; }
+  // S66: paketleme yüzdesi; durum satırı ekran okuyucuya da okunduğu için yalnız her %10'da bir güncellenir
+  if (m.tur === 'paketIlerleme') { const k = Math.floor(m.p / 10); if (S.paket && k !== S.paketAdim) { S.paketAdim = k; $('indirMsg').textContent = L('paketleniyorP', { p: k * 10 }); } return; }
   if (m.tur === 'zip') { const blob = new Blob([m.bytes], { type: 'application/zip' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = m.ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); S.paket = false; bayatKontrol(); $('indirBtn').disabled = S.bayat; $('indirMsg').textContent = L('indirildi', { ad: m.ad, boyut: boyutYaz(m.bytes.byteLength) }); return; }
   if (m.tur === 'hata') {
     // Üretim düştüyse Worker'daki önceki sonuç silinmiştir: ekranda eski, ilgisiz sonuç ve indirme düğmesi bırakılmaz
@@ -142,6 +166,7 @@ function cizTabs() { $('tabs').innerHTML = TABS.map(k => `<button type="button" 
 function cizPanel() {
   const p = $('panel');
   p.innerHTML = S.tab === 'onizleme' ? onizleme() : S.tab === 'iliski' ? iliski() : S.tab === 'egilim' ? egilim() : S.tab === 'dogrulama' ? dogrulama() : S.tab === 'anahtar' ? anahtar() : sozluk();
+  if (S.tab === 'iliski') erDurum();
 }
 const sAd = c => S.dil === 'en' ? c.en || c.ad : c.ad;
 const tAd = t => S.dil === 'en' ? t.en : t.ad;
@@ -200,7 +225,17 @@ function iliski() {
     t.sutunlar.forEach((c, ci) => { s += `<text class="${c.pk ? 'pk' : c.fk ? 'fkt' : ''}" x="${b.x + 10}" y="${b.y + HH + ci * RH + 12}">${c.pk ? '🔑 ' : c.fk ? '↗ ' : ''}${esc(sAd(c))}</text><text class="tur" x="${b.x + W - 8}" y="${b.y + HH + ci * RH + 12}" text-anchor="end">${esc(c.tur)}</text>`; });
     s += '</g>';
   }
-  return `<div class="erbox">${s}</svg></div>`;
+  // S50: şema kutudan genişse kırpılmış görünüyordu. Sığdır düğmesi şemayı kutu genişliğine küçültür; kapalıyken yana kaydırılır
+  // (klavyeyle de: kutu odaklanabilir) ve ipucu görünür. Varsayılan: küçültme okunur kalıyorsa (≥ %60) sığdır.
+  return `<div class="arac"><button type="button" class="btn" id="erSigdir" aria-pressed="false">${esc(L('er.sigdir'))}</button><span class="muted fs13" id="erIpucu" hidden>${esc(L('er.ipucu'))}</span></div><div class="erbox" id="erbox" tabindex="0" role="region" aria-label="${esc(L('er.kutu'))}" data-w="${Wt}">${s}</svg></div>`;
+}
+function erDurum() {
+  const box = $('erbox'); if (!box) return;
+  const W = +box.dataset.w, oran = box.clientWidth / W;
+  if (S.erSigdir == null) S.erSigdir = oran >= 0.6 && oran < 1;
+  const sig = S.erSigdir && oran < 1;
+  box.classList.toggle('sigdir', sig); $('erSigdir').setAttribute('aria-pressed', String(sig)); $('erSigdir').hidden = oran >= 1;
+  $('erIpucu').hidden = sig || box.scrollWidth <= box.clientWidth + 1;
 }
 // S52: eksen değerleri yuvarlak (1, 2, 2,5, 5 × 10^n adımlar)
 function guzelAdim(max, n = 4) {
@@ -257,6 +292,7 @@ function sozluk() { return `<pre class="md">${esc(S.ozet.sozluk[S.lang + '|' + S
 document.addEventListener('click', (ev) => {
   const kb = ev.target.closest('.kirb'); if (kb) { kirBilgi(kb); return; }
   if (ev.target.closest('#yenidenBtn')) { S.kullanici = true; uret(); return; }
+  if (ev.target.closest('#erSigdir')) { S.erSigdir = $('erSigdir').getAttribute('aria-pressed') !== 'true'; erDurum(); return; }
   const el = ev.target.closest('[data-senaryo],[data-boyut],[data-mevsim],[data-kir],[data-dil],[data-tab],[data-surum],[data-anfiltre]');
   if (!el) return;
   const d = el.dataset;
@@ -278,9 +314,10 @@ document.addEventListener('change', (ev) => {
   if (e.dataset.diy) { e.checked ? S.diy.add(e.dataset.diy) : S.diy.delete(e.dataset.diy); }
   if (e.dataset.ayar) S.ayar[e.dataset.ayar] = e.value;
   if (e.id === 'ozelSayi') { donemYaz(false); bayatKontrol(); }
+  if (e.closest && e.closest('#ayar')) ayarKaydet();
 });
 document.addEventListener('focusin', (ev) => { const kb = ev.target.closest && ev.target.closest('.kirb'); if (kb) kirBilgi(kb); });
-document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('#ayar')) { ev.target.removeAttribute('aria-invalid'); bayatKontrol(); } });
+document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('#ayar')) { ev.target.removeAttribute('aria-invalid'); bayatKontrol(); ayarKaydet(); } });
 const OKLAR = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 document.addEventListener('keydown', (ev) => {
   const t = ev.target; if (!t.getAttribute) return;
@@ -300,15 +337,16 @@ $('indirBtn').addEventListener('click', () => {
   const yok = !S.bicim.size ? 'v.bicimBos' : S.bicim.has('sql') && !S.diy.size ? 'v.diyBos' : null;
   $('indirMsg').classList.toggle('uyari', !!yok);
   if (yok) { $('indirMsg').textContent = L(yok); return; }
-  S.paket = true; $('indirBtn').disabled = true; $('indirMsg').textContent = L('paketleniyor'); worker.postMessage({ tur: 'indir', id: S.req, secenek: { bicimler: [...S.bicim], diyalektler: [...S.diy], dil: S.dil } });
+  S.paket = true; S.paketAdim = -1; $('indirBtn').disabled = true; $('indirMsg').textContent = L('paketleniyor'); worker.postMessage({ tur: 'indir', id: S.req, secenek: { bicimler: [...S.bicim], diyalektler: [...S.diy], dil: S.dil } });
 });
 $('tarifKaydet').addEventListener('click', () => {
   const h = formHam(), sorun = tarifSorunlari(h); alanIsaretle(sorun);
   if (sorun.length) { hata(sorun.map(p => sorunMetni(p)).join(' ')); return; }
-  const t = tarif(h), ad = `tarif-${t.senaryo}-${t.tohum}.json`; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...t, bicimler: [...S.bicim], diyalektler: [...S.diy] }, null, 2)], { type: 'application/json' })); a.download = ad; document.body.appendChild(a); a.click(); a.remove();
+  const t = tarif(h), A = dosyaAdlari(t.senaryo, S.lang), ad = `${A.tarif.replace('.json', '')}-${A.senaryo}-${t.tohum}.json`; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...t, bicimler: [...S.bicim], diyalektler: [...S.diy] }, null, 2)], { type: 'application/json' })); a.download = ad; document.body.appendChild(a); a.click(); a.remove();
   $('hata').hidden = true; $('formMsg').textContent = L('tarifKaydedildi', { ad });
 });
 $('tarifYukle').addEventListener('click', () => $('tarifDosya').click());
+$('varsayilanBtn').addEventListener('click', () => { store.sil(AYAR_KAYIT); geriYuklendi = false; location.reload(); });
 $('tarifDosya').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   let j;
@@ -326,7 +364,9 @@ $('langSwitch').addEventListener('click', () => {
 });
 
 $('tabs').addEventListener('scroll', tabDevam, { passive: true });
-addEventListener('resize', () => { if (S.ozet) tabDevam(); });
+addEventListener('resize', () => { if (S.ozet) { tabDevam(); if (S.tab === 'iliski') erDurum(); } });
+const geriMsg = ayarGeriYukle();
 cizForm();
+if (geriMsg) $('formMsg').textContent = geriMsg;
 $('ayar').classList.add('hazir');
 uret();

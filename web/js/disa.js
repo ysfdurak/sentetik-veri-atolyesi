@@ -85,7 +85,7 @@ export function sqlDeger(v, tur, d) {
   return d === 'tsql' ? `N'${s}'` : `'${s}'`;
 }
 export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) {
-  const out = []; const tad = t => (dil === 'en' ? t.en : t.ad) + (ham ? '_ham' : '');
+  const out = []; const tad = t => (dil === 'en' ? t.en : t.ad) + (ham ? (dil === 'en' ? '_raw' : '_ham') : ''); // S41: İngilizcede _raw
   const L = (k, p) => tt(dil, k, p);
   out.push(`-- ${baslik}`.trim(), `-- ${L('sql.diyalekt', { d })}${ham ? ' · ' + L('sql.ham') : ''}`, '');
   if (d === 'tsql') out.push('SET NOCOUNT ON;', '');

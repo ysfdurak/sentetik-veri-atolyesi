@@ -73,7 +73,7 @@ function ozetMetin(r, lang) {
   return o.join('\n');
 }
 
-const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.2.0' }, {
+const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.3.0' }, {
   instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
 });
 
@@ -111,7 +111,7 @@ server.registerTool('veri_onizle', {
 
 server.registerTool('veri_uret', {
   title: 'Veriyi üret ve kaydet',
-  description: 'Veriyi üretip izinli klasör altında YENİ bir klasöre yazar: README.md (veri sözlüğü), tarif.json, temiz/ ve (kirlilik varsa) kirli/ altında CSV, Excel, SQL (seçilen diyalektler), JSON ve hata_anahtari.csv. Var olan klasörün üzerine yazmaz.',
+  description: 'Veriyi üretip izinli klasör altında YENİ bir klasöre yazar: README.md (veri sözlüğü), tarif.json, temiz/ ve (kirlilik varsa) kirli/ altında CSV, Excel, SQL (seçilen diyalektler), JSON ve hata_anahtari.csv; dil "en" ise adlar da İngilizce: recipe.json, clean/, dirty/, error_key.csv, *_raw.sql. Var olan klasörün üzerine yazmaz.',
   inputSchema: z.object({ ...TARIF, hedef: z.string().describe('Oluşturulacak yeni klasörün yolu'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('Varsayılan csv, xlsx, sql'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL diyalektleri; varsayılan tsql') }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 }, async a => {

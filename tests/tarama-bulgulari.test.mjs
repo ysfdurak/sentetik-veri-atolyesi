@@ -360,8 +360,8 @@ test('S13: pozisyon_bant yıllık bantları tutar; bant dışı oranı o yılın
   const fl = await dosyalar({ ...r, tarif: { ...r.tarif, dil: 'en' } }, { bicimler: ['csv', 'xlsx', 'sql'], diyalektler: ['tsql'] }, JSZip);
   const ad = new Set(fl.map(f => f.yol.split('/').slice(1).join('/')));
   assert.ok(ad.has('clean/csv/position_band.csv') && ad.has('dirty/csv/position_band.csv'), [...ad].join(', '));
-  assert.match(fl.find(f => f.yol.endsWith('clean/sql/ik_tsql.sql')).icerik, /CREATE TABLE position_band \(/);
-  const wb = await JSZip.loadAsync(fl.find(f => f.yol.endsWith('clean/ik.xlsx')).icerik);
+  assert.match(fl.find(f => f.yol.endsWith('clean/sql/hr_tsql.sql')).icerik, /CREATE TABLE position_band \(/);
+  const wb = await JSZip.loadAsync(fl.find(f => f.yol.endsWith('clean/hr.xlsx')).icerik);
   assert.match(await wb.file('xl/workbook.xml').async('string'), /name="position_band"/);
   const md = sozlukMd(r, { dil: 'tr' });
   assert.match(md, /### pozisyon_bant \(/); assert.match(md, /FK → pozisyon\.pozisyon_id/);
@@ -385,13 +385,13 @@ test('S43/S55: anahtardaki her hatanın notu var; kirli Excel\'in son sayfası c
   assert.deepEqual(bos.map(a => a.tur).slice(0, 5), [], 'notsuz hata türü');
   for (const dil of ['tr', 'en']) {
     const fl = await dosyalar({ ...r, tarif: { ...r.tarif, dil } }, { bicimler: ['xlsx'] }, JSZip);
-    const kirliX = fl.find(f => /\/(kirli|dirty)\/eticaret_(kirli|dirty)\.xlsx$/.test(f.yol));
+    const kirliX = fl.find(f => /\/(kirli\/eticaret_kirli|dirty\/ecommerce_dirty)\.xlsx$/.test(f.yol));
     const wb = await JSZip.loadAsync(kirliX.icerik);
     const sayfalar = [...(await wb.file('xl/workbook.xml').async('string')).matchAll(/name="([^"]+)"/g)].map(m => m[1]);
     assert.equal(sayfalar.at(-1), dil === 'en' ? 'error_key' : 'hata_anahtari');
     const x = await wb.file(`xl/worksheets/sheet${sayfalar.length}.xml`).async('string');
     assert.equal((x.match(/<row /g) || []).length, r.kirli.anahtar.length + 1, 'her hata bir satır');
-    const temiz = fl.find(f => /\/(temiz|clean)\/eticaret\.xlsx$/.test(f.yol));
+    const temiz = fl.find(f => /\/(temiz\/eticaret|clean\/ecommerce)\.xlsx$/.test(f.yol));
     assert.doesNotMatch(await (await JSZip.loadAsync(temiz.icerik)).file('xl/workbook.xml').async('string'), /hata_anahtari|error_key/);
   }
 });

@@ -48,6 +48,12 @@ test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı'
     assert.ok(kisa.err && /çok kısa/.test(kisa.text) && /2026-01-31/.test(kisa.text), kisa.text);
     assert.match(l.text, /kucuk 2026-10-01 → 2026-10-31, orta 2026-08-01 → 2026-10-31, buyuk 2026-05-01 → 2026-10-31/);
     assert.match(l.text, /En kısa dönem: 3 ay/);
+    // S41: İngilizce pakette dosya ve klasör adları İngilizce
+    const hedefEn = path.join(dir, 'depo_en');
+    assert.match((await call('veri_uret', { senaryo: 'depo', boyut: 2000, tohum: 3, kirlilik: 'hafif', dil: 'en', hedef: hedefEn, bicimler: ['csv', 'sql'] })).text, /Saved/);
+    assert.deepEqual((await readdir(hedefEn)).sort(), ['README.md', 'clean', 'dirty', 'recipe.json']);
+    assert.deepEqual((await readdir(path.join(hedefEn, 'dirty', 'sql'))).sort(), ['warehouse_tsql_raw.sql']);
+    assert.ok((await readdir(path.join(hedefEn, 'dirty'))).includes('error_key.csv'));
     const s = await call('veri_sozlugu', { senaryo: 'ik', boyut: 50, dil: 'en' });
     assert.match(s.text, /# Synthetic Data Workshop: Human resources/); assert.match(s.text, /Labour|İş Kanunu|md\. 53/);
   } finally { await client.close(); }

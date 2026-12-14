@@ -39,7 +39,7 @@ npm test        # isteğe bağlı
 |---|---|---|
 | `senaryolari_listele` | Senaryolar, tablolar, boyutlar, varsayılan dönem (depoda boyuta göre), en kısa dönem, ayarlar (kimlik, varsayılan, aralık), hata türleri, SQL diyalektleri | Hayır |
 | `veri_onizle` | Bellekte üretir: tablo satır sayıları, hedef/gerçekleşen, bütünlük kontrolleri, kirlilik özeti, istenen tablonun ilk satırları (`tablo`, `satir`) | Hayır |
-| `veri_uret` | `hedef` klasörüne README.md, tarif.json, `temiz/` ve `kirli/` altında seçilen biçimler (`bicimler`: csv, xlsx, sql, json; `diyalektler`) ve `hata_anahtari.csv` | Yalnızca yeni klasör |
+| `veri_uret` | `hedef` klasörüne README.md, tarif.json, `temiz/` ve `kirli/` altında seçilen biçimler (`bicimler`: csv, xlsx, sql, json; `diyalektler`) ve `hata_anahtari.csv` (`dil: "en"` ise `recipe.json`, `clean/`, `dirty/`, `error_key.csv`, `*_raw.sql`) | Yalnızca yeni klasör |
 | `veri_sozlugu` | Veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları | Hayır |
 
 Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`orta`/`buyuk` ya da sayı), `bas`/`bit` (YYYY-AA-GG, 2020-2027), `tohum`, `mevsim` (0, 1, 1.5), `ayar` (ör. `{ "iade": 10 }`), `kirlilik` (`yok`, `hafif`, `orta`, `agir`), `hata_turleri`, `dil` (`tr`/`en`, sütun adları ve belge dili).

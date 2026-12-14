@@ -2,8 +2,9 @@
 // Üretim sırası ilişki sırasıdır: kategori → ürün → (gün gün) sipariş ve müşteri → satır → ödeme → gönderi → iade.
 // Böylece her yabancı anahtar üretildiği anda geçerlidir ve tarih sırası kurulurken korunur.
 import { Weighted, GrowingWeighted, zipfWeights, kurus, tl } from '../rng.js';
-import { KATEGORILER, SERI, RENK, KARGO, ODEME, IADE_NEDEN, KARGO_GUN } from '../sozluk.js';
+import { KATEGORILER, SERI, RENK, KARGO, ODEME, IADE_NEDEN, KARGO_GUN, URUN_DESI } from '../sozluk.js';
 import { gunBilgisi, talep, iso, isoZaman, isGunuEkle, yil } from '../takvim.js';
+import { ETICARET, aciklamaEkle } from './aciklama.js';
 import { s, tablo, kisi, il, ePostaUretici, gunlereDagit, perakende } from '../ortak.js';
 
 export const tanim = {
@@ -21,7 +22,7 @@ export const tanim = {
     { id: 'enflasyon', tur: 'yuzde', varsayilan: 30, min: 0, max: 80, tr: 'Yıllık fiyat artışı', en: 'Yearly price increase' },
     { id: 'buyume', tur: 'yuzde', varsayilan: 20, min: -30, max: 100, tr: 'Yıllık sipariş büyümesi', en: 'Yearly order growth' }
   ],
-  tablolar: () => [
+  tablolar: () => aciklamaEkle([
     tablo('kategori', 'category', { tr: 'Ürün kategorileri', en: 'Product categories' }, [s('kategori_id', 'int', { pk: true, en: 'category_id' }), s('kategori_adi', 'text', { en: 'category_name' }), s('kategori_kodu', 'text', { en: 'category_code' })]),
     tablo('urun', 'product', { tr: 'Ürün kataloğu; liste fiyatı dönem başındaki fiyattır', en: 'Product catalogue; list price is the price at the start of the period' }, [s('urun_id', 'int', { pk: true, en: 'product_id' }), s('urun_kodu', 'text', { en: 'sku' }), s('urun_adi', 'text', { en: 'product_name' }), s('kategori_id', 'int', { fk: 'kategori.kategori_id', en: 'category_id' }), s('liste_fiyati', 'dec', { en: 'list_price', aciklama: { tr: 'Dönem başı liste fiyatı (TL, KDV dahil)', en: 'List price at the start of the period (TRY, VAT included)' } }), s('maliyet', 'dec', { en: 'unit_cost' }), s('desi', 'int', { en: 'volumetric_weight' }), s('eklenme_tarihi', 'date', { en: 'added_on' })]),
     tablo('musteri', 'customer', { tr: 'Kayıtlı müşteriler; bir kısmı hiç sipariş vermemiştir', en: 'Registered customers; some have never ordered' }, [s('musteri_id', 'int', { pk: true, en: 'customer_id' }), s('ad', 'text', { en: 'first_name' }), s('soyad', 'text', { en: 'last_name' }), s('cinsiyet', 'text', { en: 'gender' }), s('dogum_yili', 'int', { en: 'birth_year' }), s('e_posta', 'text', { en: 'email', aciklama: { tr: 'Yalnız .test alan adları (gerçek adres değildir)', en: '.test domains only (not real addresses)' } }), s('il', 'text', { en: 'province' }), s('kayit_tarihi', 'date', { en: 'registered_on' }), s('kayit_kanali', 'text', { en: 'signup_channel' })]),
@@ -30,7 +31,7 @@ export const tanim = {
     tablo('odeme', 'payment', { tr: 'Ödemeler; kapıda ödemede ödeme zamanı teslim anıdır; iade edilen siparişin ödemesi iade edildi ya da kısmen iade edildi durumundadır', en: 'Payments; for cash on delivery the payment time is the delivery time; payments of returned orders are refunded or partly refunded' }, [s('odeme_id', 'int', { pk: true, en: 'payment_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('odeme_yontemi', 'text', { en: 'method' }), s('taksit_sayisi', 'int', { bos: true, en: 'installments' }), s('tutar', 'dec', { en: 'amount' }), s('odeme_zamani', 'datetime', { bos: true, en: 'paid_at' }), s('durum', 'text', { en: 'status' })]),
     tablo('gonderi', 'shipment', { tr: 'Kargo gönderileri; iptal edilen siparişin gönderisi yoktur', en: 'Shipments; cancelled orders have no shipment' }, [s('gonderi_id', 'int', { pk: true, en: 'shipment_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('kargo_firmasi', 'text', { en: 'carrier' }), s('takip_no', 'text', { en: 'tracking_no' }), s('teslim_ili', 'text', { en: 'destination_province' }), s('kargoya_verilis', 'datetime', { en: 'shipped_at' }), s('teslim_zamani', 'datetime', { bos: true, en: 'delivered_at', sonra: 'kargoya_verilis' }), s('durum', 'text', { en: 'status' })]),
     tablo('iade', 'return_request', { tr: 'İade talepleri; teslimden sonraki 14 gün içinde', en: 'Return requests; within 14 days after delivery' }, [s('iade_id', 'int', { pk: true, en: 'return_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('satir_id', 'int', { fk: 'siparis_satiri.satir_id', en: 'line_id' }), s('urun_id', 'int', { fk: 'urun.urun_id', en: 'product_id' }), s('iade_adedi', 'int', { en: 'quantity' }), s('talep_tarihi', 'date', { en: 'requested_on' }), s('neden', 'text', { en: 'reason' }), s('sonuc', 'text', { en: 'outcome' }), s('iade_tutari', 'dec', { en: 'refund_amount' })])
-  ],
+  ], ETICARET),
   gerekce: {
     tr: [
       'Günlük sipariş sayısı takvim çarpanıyla dağılır: Kasım (Efsane Cuma), Aralık (yılbaşı), bayram öncesi yüksek; bayram günleri ve Ocak düşük.',
@@ -70,13 +71,22 @@ function uret(ctx) {
   const P = Math.max(60, Math.min(1500, Math.round(N / 80)));
   const katW = new Weighted(KATEGORILER.map((_, i) => i), KATEGORILER.map(k => k.pay));
   const urunler = []; const katUrun = KATEGORILER.map(() => []);
+  // S61: ürün adı katalogda benzersizdir (eskiden "Yaren Mum Seti" iki farklı fiyatla iki kez çıkıyordu). Ad çakışırsa
+  // rastgele sayı çekmeden sıradaki rengi ekler; böylece diğer ürünlerin değerleri kaymaz.
+  const adlar = new Set();
+  const benzersiz = (kok, renk) => {
+    const adaylar = [renk ? `${kok} - ${renk}` : kok, ...RENK.map(x => `${kok} - ${x}`)];
+    let ad = adaylar.find(x => !adlar.has(x));
+    for (let n = 2; !ad; n++) if (!adlar.has(`${adaylar[0]} (${n})`)) ad = `${adaylar[0]} (${n})`;
+    adlar.add(ad); return ad;
+  };
   const sayac = KATEGORILER.map(() => 0);
   for (let i = 0; i < P; i++) {
     const ki = i < KATEGORILER.length ? i : katW.index(r.urun), k = KATEGORILER[ki];
-    const tur = r.urun.pick(k.urunler), ad = `${r.urun.pick(SERI)} ${tur}${r.urun.chance(0.7) ? ' - ' + r.urun.pick(RENK) : ''}`;
+    const tur = r.urun.pick(k.urunler), ad = benzersiz(`${r.urun.pick(SERI)} ${tur}`, r.urun.chance(0.7) ? r.urun.pick(RENK) : null);
     const fiyat = perakende(r.urun.lognormal(k.fiyat, k.sigma));
     const eklenme = r.urun.chance(0.75) ? bas - r.urun.int(30, 900) : r.urun.int(bas, bit - 30);
-    const u = { id: i + 1, ki, fiyat, eklenme, desi: r.urun.int(k.desi[0], k.desi[1]) };
+    const u = { id: i + 1, ki, fiyat, eklenme, desi: r.urun.int(...URUN_DESI[tur]) };
     urunler.push(u); katUrun[ki].push(u);
     T.urun.satirlar.push([u.id, `${k.kod}-${String(++sayac[ki]).padStart(4, '0')}`, ad, ki + 1, fiyat, Math.round(fiyat * r.urun.float(0.42, 0.65) * 100) / 100, u.desi, iso(eklenme)]);
   }
@@ -93,7 +103,9 @@ function uret(ctx) {
     const kayit = kesin || r.mus.chance(0.6) ? g : g - r.mus.int(1, 400);
     const m = { id: musteriler.length + 1, il: ilx, kayit };
     musteriler.push(m);
-    T.musteri.satirlar.push([m.id, p.ad, p.soyad, p.cins, yil(g) - Math.max(18, Math.min(75, Math.round(r.mus.normal(38, 11)))), eposta(r.mus, p.ad, p.soyad), ilx[1], iso(kayit), kanal]);
+    // S63: yaş kayıt yılına göre (eskiden sipariş yılına göreydi; 400 güne kadar önce kayıt olan 16-17 yaşında görünüyordu).
+    // Yalnız doğum yılı tutulduğu için kayıt yılı − doğum yılı en az 19: doğum günü kayıttan sonra gelse de 18 yaş dolmuştur.
+    T.musteri.satirlar.push([m.id, p.ad, p.soyad, p.cins, yil(kayit) - Math.max(19, Math.min(75, Math.round(r.mus.normal(38, 11)))), eposta(r.mus, p.ad, p.soyad), ilx[1], iso(kayit), kanal]);
     havuz.add(r.mus.lognormal(1, 0.8));
     return m;
   };
@@ -217,6 +229,8 @@ export function kontroller(T) {
   const out = [];
   const say = (ad, f) => { let n = 0; f(() => n++); out.push({ ad, ihlal: n }); };
   say({ tr: 'Müşteri kaydı siparişten sonra', en: 'Customer registered after order' }, inc => { for (const r of T.siparis.satirlar) { const m = mus.get(r[2]); if (m && m[7] > r[3].slice(0, 10)) inc(); } });
+  say({ tr: 'Müşteri kayıt olduğunda 18 yaşından küçük', en: 'Customer under 18 at registration' }, inc => { for (const r of T.musteri.satirlar) if (Number(r[7].slice(0, 4)) - r[4] < 19) inc(); });
+  say({ tr: 'Aynı ürün adı birden çok üründe', en: 'Same product name on several products' }, inc => { const g = new Set(); for (const r of T.urun.satirlar) { if (g.has(r[2])) inc(); g.add(r[2]); } });
   say({ tr: 'Ürün satışa çıkmadan satılmış', en: 'Product sold before being added' }, inc => { for (const r of T.siparis_satiri.satirlar) { const s = sip.get(r[1]), u = urun.get(r[2]); if (s && u && u[7] > s[3].slice(0, 10)) inc(); } });
   say({ tr: 'Sipariş toplamı satırlarla tutmuyor', en: 'Order total does not match lines' }, inc => {
     const top = new Map(); for (const r of T.siparis_satiri.satirlar) top.set(r[1], (top.get(r[1]) || 0) + Math.round(r[6] * 100));

@@ -6,6 +6,7 @@
 import { Weighted } from '../rng.js';
 import { DEPOLAR, VARDIYALAR, KATEGORILER } from '../sozluk.js';
 import { gunBilgisi, talep, iso, isoZaman, gun } from '../takvim.js';
+import { DEPO, aciklamaEkle } from './aciklama.js';
 import { s, tablo, kisi, gunlereDagit } from '../ortak.js';
 
 export const tanim = {
@@ -25,14 +26,14 @@ export const tanim = {
     { id: 'hata', tur: 'binde', varsayilan: 4, min: 0, max: 50, tr: 'Toplama hata oranı (binde)', en: 'Pick error rate (per mille)' },
     { id: 'devir', tur: 'yuzde', varsayilan: 30, min: 0, max: 100, tr: 'Yıllık personel devir oranı', en: 'Yearly staff turnover' }
   ],
-  tablolar: () => [
+  tablolar: () => aciklamaEkle([
     tablo('depo', 'warehouse', { tr: 'Depolar; HDK 2024 sonunda kapandı (aktif = 0)', en: 'Warehouses; HDK closed at the end of 2024 (is_active = 0)' }, [s('depo_kodu', 'text', { pk: true, en: 'warehouse_code' }), s('depo_adi', 'text', { en: 'warehouse_name' }), s('il', 'text', { en: 'province' }), s('alan_m2', 'int', { en: 'area_m2' }), s('acilis_tarihi', 'date', { en: 'opened_on' }), s('aktif', 'bool', { en: 'is_active' })]),
     tablo('personel', 'staff', { tr: 'Depo personeli; toplayıcılar ve vardiya amirleri', en: 'Warehouse staff; pickers and shift supervisors' }, [s('personel_id', 'int', { pk: true, en: 'staff_id' }), s('sicil_no', 'text', { en: 'employee_no' }), s('ad', 'text', { en: 'first_name' }), s('soyad', 'text', { en: 'last_name' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('rol', 'text', { en: 'role' }), s('ise_giris', 'date', { en: 'hired_on' }), s('isten_cikis', 'date', { bos: true, en: 'left_on', sonra: 'ise_giris' })]),
     tablo('personel_vardiya', 'shift_assignment', { tr: 'Kimin hangi gün hangi vardiyada çalıştığı (gün başına çok satır)', en: 'Who worked which shift on which day (several rows per day)' }, [s('atama_id', 'int', { pk: true, en: 'assignment_id' }), s('tarih', 'date', { en: 'work_date' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'staff_id' })]),
     tablo('toplama_gorevi', 'pick_task', { tr: 'Toplama satırları; bir siparişin satırlarını aynı toplayıcı arka arkaya toplar; iptal edilen görevin bitiş zamanı yoktur', en: 'Pick lines; one picker picks all lines of an order back to back; cancelled tasks have no finish time' }, [s('gorev_id', 'int', { pk: true, en: 'task_id' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'staff_id' }), s('siparis_no', 'text', { en: 'order_no' }), s('urun_kategorisi', 'text', { en: 'product_category' }), s('lokasyon', 'text', { en: 'location' }), s('adet', 'int', { en: 'quantity' }), s('baslangic_zamani', 'datetime', { en: 'started_at' }), s('bitis_zamani', 'datetime', { bos: true, en: 'finished_at', sonra: 'baslangic_zamani' }), s('durum', 'text', { en: 'status' })]),
     tablo('toplama_hatasi', 'pick_error', { tr: 'Paketleme kontrolünde ya da müşteri şikâyetiyle tespit edilen toplama hataları', en: 'Pick errors found at packing check or through a customer complaint' }, [s('hata_id', 'int', { pk: true, en: 'error_id' }), s('gorev_id', 'int', { fk: 'toplama_gorevi.gorev_id', en: 'task_id' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'staff_id' }), s('kayit_zamani', 'datetime', { en: 'recorded_at' }), s('hata_turu', 'text', { en: 'error_type' }), s('tespit_yeri', 'text', { en: 'detected_at' })]),
     tablo('verim_hedefi', 'productivity_target', { tr: 'Açık depolarda depo ve vardiya başına saatlik toplama hedefi (satır/saat)', en: 'Hourly pick target per open warehouse and shift (lines per hour)' }, [s('hedef_id', 'int', { pk: true, en: 'target_id' }), s('depo_kodu', 'text', { fk: 'depo.depo_kodu', en: 'warehouse_code' }), s('vardiya', 'text', { en: 'shift' }), s('saatlik_hedef', 'int', { en: 'picks_per_hour' }), s('gecerlilik_baslangic', 'date', { en: 'valid_from' })])
-  ],
+  ], DEPO),
   gerekce: {
     tr: [
       'Günlük toplama hacmi bir gün önceki e-ticaret talebini izler; pazar günü hacim yarıya, bayramın ilk günü üçte birine düşer.',
@@ -61,6 +62,12 @@ export const tanim = {
 const VAR_PAY = [0.45, 0.35, 0.2];
 const HATA_TURU = new Weighted(['Yanlış ürün', 'Eksik adet', 'Fazla adet', 'Hasarlı ürün', 'Yanlış lokasyondan alım'], [0.35, 0.3, 0.1, 0.1, 0.15]);
 const katW = new Weighted(KATEGORILER.map(k => k.ad), KATEGORILER.map(k => k.pay));
+// S64: toplama adedi. Satırların %70'i tek adet; birden çok adetli satırlar azalarak dağılır (2 adet en sık, 12 en çok).
+// Eskiden 2-12 arası düz dağılıyordu (12 adet, 2 adet kadar sıktı). ADET_P geometrik kuyruğun parametresidir.
+const ADET_TEK = 0.7, ADET_P = 0.4, ADET_MAX = 12;
+const adetCek = r => r.chance(ADET_TEK) ? 1 : Math.min(ADET_MAX, 1 + r.geometric(ADET_P));
+// Fazla adet süresinin beklenen değeri (sn): satır başına ortalama (adet − 1) × 4 sn. Görev süresinin ortancası bununla kalibre edilir.
+const ADET_EK_SN = (() => { let e = 0, kalan = 1; for (let k = 1; k < ADET_MAX - 1; k++) { const p = kalan * ADET_P; e += p * k; kalan -= p; } e += kalan * (ADET_MAX - 1); return (1 - ADET_TEK) * e * 4; })();
 
 function uret(ctx) {
   const { rng, bas, bit, N, ayar, mevsim, ilerleme } = ctx;
@@ -104,7 +111,7 @@ function uret(ctx) {
   });
   // HDK kapanınca personelin işten çıkışı
   const gor = T.toplama_gorevi.satirlar, pv = T.personel_vardiya.satirlar, hat = T.toplama_hatasi.satirlar;
-  let gid = 0, aid = 0, hid2 = 0, sipNo = 1000000, topSaat = 0;
+  let gid = 0, aid = 0, hid2 = 0, sipNo = 0, topSaat = 0;
   const devirGunluk = ayar.devir / 100 / 365;
   for (let di = 0; di < gunluk.length; di++) {
     const g = bas + di, b = gunBilgisi(g);
@@ -134,9 +141,9 @@ function uret(ctx) {
         const hiz = hizOf(p); p.iGun++;
         const sureler = []; let top = 0;
         // ortanca süre: hedef verimde ortalama satır süresi (3600/verim) tutsun diye log-normal ortalama farkı (×1,063)
-        // ve fazla adet süresi (ortalama 6,6 sn) düşülür; kişi, vardiya ve öğrenme çarpanları bunun üstüne gelir
-        const ortanca = Math.max(6, (3600 / ayar.verim - 6.6) / 1.063) * (ayar.verim / hiz);
-        for (let j = 0; j < pay; j++) { const adet = r.gor.chance(0.7) ? 1 : r.gor.int(2, 12); const sn = Math.max(6, Math.round(r.gor.lognormal(ortanca, 0.35) + (adet - 1) * 4)); sureler.push([sn, adet]); top += sn; }
+        // ve fazla adet süresi (ADET_EK_SN, ~3 sn) düşülür; kişi, vardiya ve öğrenme çarpanları bunun üstüne gelir
+        const ortanca = Math.max(6, (3600 / ayar.verim - ADET_EK_SN) / 1.063) * (ayar.verim / hiz);
+        for (let j = 0; j < pay; j++) { const adet = adetCek(r.gor); const sn = Math.max(6, Math.round(r.gor.lognormal(ortanca, 0.35) + (adet - 1) * 4)); sureler.push([sn, adet]); top += sn; }
         // satırlar siparişlere bölünür (ortalama ~2,9 satır); bir siparişin satırları aynı toplayıcıda ve arka arkaya.
         // Sipariş içinde satırlar arası yürüme 5-40 sn; kalan boş zaman yalnız siparişlerin arasına (ve vardiya sonuna)
         // rastgele paylaştırılır, toplam vardiya süresini aşmaz.
@@ -153,7 +160,9 @@ function uret(ctx) {
           const kat = katW.pick(r.gor);
           const lok = `K${String(r.gor.int(1, 40)).padStart(2, '0')}-R${String(r.gor.int(1, 60)).padStart(2, '0')}-S${r.gor.int(1, 5)}`;
           if (yeniSip[j]) sipNo++;
-          gor.push([id, d.kod, v.kod, p.id, `SP${String(sipNo)}`, kat, lok, adet, isoZaman(g, t), iptal ? null : isoZaman(g, t + sn), iptal ? 'IPTAL' : eksik ? 'EKSIK' : 'TAMAMLANDI']);
+          // S65: sipariş numarası e-ticaret senaryosuyla aynı biçimde (SP2026-0000001). Senaryolar ayrı üretilir; numaralar
+          // birbirine bağlanmaz (sözlükte yazılı).
+          gor.push([id, d.kod, v.kod, p.id, `SP${iso(g).slice(0, 4)}-${String(sipNo).padStart(7, '0')}`, kat, lok, adet, isoZaman(g, t), iptal ? null : isoZaman(g, t + sn), iptal ? 'IPTAL' : eksik ? 'EKSIK' : 'TAMAMLANDI']);
           if (!iptal) {
             const pHata = ayar.hata / 1000 * (p.iGun <= 20 ? 2.5 : 1) * (vi === 2 ? 1.3 : 1);
             if (r.hat.chance(pHata)) {

@@ -59,11 +59,12 @@ CSP `default-src 'self'` (dış kaynak yok, yazı tipleri depoda), güvenlik ba�
 
 ## Lisans
 
-Bu proje [PolyForm Shield 1.0.0](LICENSE.md) lisansıyla yayınlanır. Kaynak kodu açıktır, ancak resmi anlamda bir "açık kaynak" lisansı değildir. Üretilen veri setleri ve veri sözlüğü de aynı lisansla kullanılır.
+Bu proje [Apache License 2.0](LICENSE) ile yayınlanır: açık kaynaktır.
 
-- **Serbest:** Kişiler, okullar ve şirketler kendi işlerinde ücretsiz kullanabilir, değiştirebilir ve kendi bilgisayarlarına ya da sunucularına kurabilir. Ürettiğiniz veriyi eğitimde, derste ve portföyünüzde kullanabilirsiniz. İzin almak gerekmez.
-- **Yazılı izin gerekir:** Yazılımı satmak, adını değiştirip ürün gibi sunmak ya da bununla (ücretsiz olsa bile) rakip bir ürün veya hizmet sunmak.
+- **Serbest:** Kişiler, okullar ve şirketler ücretsiz kullanabilir, değiştirebilir, dağıtabilir ve kendi ürünlerinde kullanabilir. İzin almak gerekmez.
+- **Şartlar:** Dağıtılan kopyalarda lisans metni ve [NOTICE](NOTICE) dosyası korunur; değiştirilen dosyalarda değişiklik belirtilir. Lisans "Sentetik Veri Atölyesi" adını ve logosunu kullanma hakkı vermez.
 - **Garanti yok:** Yazılım olduğu gibi sunulur. Bağlayıcı olan İngilizce lisans metnidir.
+- 0.2.0 ve önceki sürümler PolyForm Shield 1.0.0 ile yayınlanmıştı; o sürümler o lisansla kalır.
 - Yazı tipleri (Bricolage Grotesque, IBM Plex) kendi lisanslarıyla `web/fonts/` içindedir (SIL OFL). JSZip `web/vendor/` içindedir (MIT).
 
 **Kurum içinde kullanım:** Tarayıcı sürümü sunucu gerektirmez; `web/` klasörünü kurumunuzun iç ağındaki herhangi bir web sunucusunda (IIS, nginx, Apache) yayınlamanız yeterlidir. Veri kullanıcının tarayıcısında üretilir. MCP sunucusu her kullanıcının kendi bilgisayarında çalışır ve ağa çıkmaz.
@@ -90,11 +91,12 @@ Synthetic Data Workshop generates relationally consistent, Turkey-specific synth
 
 ### Licence
 
-Released under [PolyForm Shield 1.0.0](LICENSE.md). The source is available, but this is not an OSI "open source" licence. Generated datasets and the data dictionary are covered by the same licence.
+Released under the [Apache License 2.0](LICENSE): open source.
 
-- **Free:** individuals, schools and companies may use it in their own work, change it and run it on their own computers or servers; you may use generated data in training, teaching and your portfolio. No permission needed.
-- **Needs written permission:** selling it, rebranding it as a product, or providing a product or service that competes with it (even free of charge).
-- **No warranty:** provided as is. The English licence text is binding.
+- **Free:** individuals, schools and companies may use it, change it, redistribute it and build it into their own products. No permission needed.
+- **Conditions:** keep the licence text and the [NOTICE](NOTICE) file in copies you distribute and mark files you change. The licence does not grant use of the "Sentetik Veri Atölyesi" name or logo.
+- **No warranty:** provided as is.
+- Versions up to and including 0.2.0 were released under PolyForm Shield 1.0.0 and stay under that licence.
 
 **Running it inside your organisation:** the browser version needs no server; publish the `web/` folder on any internal web server (IIS, nginx, Apache). Data is generated in the user's browser. The MCP server runs on each user's own computer and makes no network calls.
 

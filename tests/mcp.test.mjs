@@ -12,8 +12,8 @@ import { csv } from '../web/js/disa.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const req = createRequire(path.join(here, '../mcp/package.json'));
-const { Client } = await import(pathToFileURL(req.resolve('@modelcontextprotocol/sdk/client/index.js')).href);
-const { StdioClientTransport } = await import(pathToFileURL(req.resolve('@modelcontextprotocol/sdk/client/stdio.js')).href);
+const { Client } = await import(pathToFileURL(req.resolve('@modelcontextprotocol/client')).href);
+const { StdioClientTransport } = await import(pathToFileURL(req.resolve('@modelcontextprotocol/client/stdio')).href);
 
 test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'sentetik-'));

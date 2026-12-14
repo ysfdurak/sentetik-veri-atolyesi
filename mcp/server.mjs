@@ -5,8 +5,8 @@
 import os from 'node:os';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { McpServer } from '@modelcontextprotocol/server';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import JSZip from 'jszip';
 import { uret, SENARYOLAR, SINIR, tarifDuzelt, hedefSayi } from '../web/js/uret.js';
@@ -68,7 +68,7 @@ const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.1.1' 
 server.registerTool('senaryolari_listele', {
   title: 'Senaryoları listele',
   description: 'Üç senaryonun tabloları, boyut seçenekleri, varsayılan dönemi ve ayarları (kimlik, varsayılan, aralık); hata türleri ve SQL diyalektleri.',
-  inputSchema: { dil: z.enum(['tr', 'en']).optional() },
+  inputSchema: z.object({ dil: z.enum(['tr', 'en']).optional() }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const o = [];
@@ -84,7 +84,7 @@ server.registerTool('senaryolari_listele', {
 server.registerTool('veri_onizle', {
   title: 'Veriyi önizle',
   description: 'Tarifle veriyi bellekte üretir (dosya yazmaz): tablo satır sayıları, hedef/gerçekleşen doğrulama, bütünlük kontrolleri, kirlilik özeti ve istenen tablonun ilk satırları.',
-  inputSchema: { ...TARIF, tablo: z.string().optional().describe('İlk satırları gösterilecek tablo'), satir: z.number().int().min(1).max(50).optional().describe('Kaç satır (varsayılan 10)'), kirli_goster: z.boolean().optional().describe('Kirli sürümün satırlarını göster') },
+  inputSchema: z.object({ ...TARIF, tablo: z.string().optional().describe('İlk satırları gösterilecek tablo'), satir: z.number().int().min(1).max(50).optional().describe('Kaç satır (varsayılan 10)'), kirli_goster: z.boolean().optional().describe('Kirli sürümün satırlarını göster') }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const r = uretGuvenli(a);
@@ -99,7 +99,7 @@ server.registerTool('veri_onizle', {
 server.registerTool('veri_uret', {
   title: 'Veriyi üret ve kaydet',
   description: 'Veriyi üretip izinli klasör altında YENİ bir klasöre yazar: README.md (veri sözlüğü), tarif.json, temiz/ ve (kirlilik varsa) kirli/ altında CSV, Excel, SQL (seçilen diyalektler), JSON ve hata_anahtari.csv. Var olan klasörün üzerine yazmaz.',
-  inputSchema: { ...TARIF, hedef: z.string().describe('Oluşturulacak yeni klasörün yolu'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('Varsayılan csv, xlsx, sql'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL diyalektleri; varsayılan tsql') },
+  inputSchema: z.object({ ...TARIF, hedef: z.string().describe('Oluşturulacak yeni klasörün yolu'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('Varsayılan csv, xlsx, sql'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL diyalektleri; varsayılan tsql') }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const hedef = await yeniKlasor(a.hedef); const r = uretGuvenli(a);
@@ -118,7 +118,7 @@ server.registerTool('veri_uret', {
 server.registerTool('veri_sozlugu', {
   title: 'Veri sözlüğü',
   description: 'Tarifin veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları ve doğrulama. Bellekte üretir, dosya yazmaz.',
-  inputSchema: { ...TARIF },
+  inputSchema: z.object({ ...TARIF }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => { const r = uretGuvenli(a); return text(sozlukMd(r, { bic: null, diy: [], dil: r.tarif.dil })); });
 

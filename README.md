@@ -1,8 +1,28 @@
-# Sentetik Veri Atölyesi
+# Sentetik Veri Atölyesi · Synthetic Data Workshop
+
+**Realistic, consistent synthetic business data for practice, training and demos.** E-commerce, warehouse operations or HR tables whose keys all resolve, shaped by Turkish holidays, regions and labour law. Optionally a deliberately dirtied copy with an answer key for every error. Generated in your browser; the same seed always gives the same data.
+
+[![Live demo](https://img.shields.io/badge/live%20demo-try%20it-0f766e)](https://sentetik.ysfdurak.com/?lang=en)
+[![MCP server](https://img.shields.io/badge/MCP-server-6b46c1)](docs/MCP.md)
+[![Tests](https://github.com/ysfdurak/sentetik-veri-atolyesi/actions/workflows/test.yml/badge.svg)](https://github.com/ysfdurak/sentetik-veri-atolyesi/actions/workflows/test.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+![Synthetic Data Workshop: generate, preview, relationships and answer key](docs/media/demo.webp)
+
+| Tables and their relationships | Dirty copy with an answer key |
+|---|---|
+| ![Relationships](docs/media/relations.webp) | ![Answer key](docs/media/answer-key.webp) |
+
+**3 scenarios** · 12 error types with an answer key · CSV, Excel, JSON and SQL for six dialects · data dictionary · Turkish or English column names · MCP
+
+**→ [Full description in English](#english)** · Türkçe açıklama aşağıda.
+
+---
+
 
 Türkiye'ye uygun, tabloları birbiriyle tutarlı sentetik veri setleri üretir: **e-ticaret**, **depo operasyonu** ya da **İK**. İstenirse yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen **cevap anahtarı** da gelir. Her şey tarayıcıda üretilir; aynı tohum her zaman aynı veriyi verir.
 
-**Canlı:** https://sentetik.ysfdurak.com **[alan adı bağlanınca]**
+**Canlı:** https://sentetik.ysfdurak.com · [English](#english)
 
 Kimin için: Power BI, SQL ya da Python öğrenen ve gerçek şirket verisi kullanamayan kişi; eğitim hazırlayan; portföy projesi için gerçekçi veri arayan; veri temizleme alıştırması yaptırmak isteyen ekip lideri.
 

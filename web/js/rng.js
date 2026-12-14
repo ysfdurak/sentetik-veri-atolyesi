@@ -10,7 +10,8 @@ export function hash32(s) {
 }
 
 export class Rng {
-  constructor(seed) { this.s = (seed >>> 0) || 1; this._g = null; }
+  // Tohum 0 da kendi verisini verir (eskiden 0, 1'e çevriliyordu: iki tohum aynı veriyi veriyordu)
+  constructor(seed) { this.s = seed >>> 0; this._g = null; }
   // mulberry32: hızlı, 2^32 dönemli, istatistiksel olarak bu iş için yeterli
   next() { let t = (this.s = (this.s + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   alt(ad) { return new Rng(hash32(String(this.s) + ':' + ad)); }

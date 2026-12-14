@@ -43,6 +43,11 @@ test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı'
     assert.ok(disari.err && /İzinli klasörlerin dışına/.test(disari.text));
     const yil = await call('veri_onizle', { senaryo: 'ik', boyut: 50, bas: '2018-01-01', bit: '2019-01-01' });
     assert.ok(yil.err && /2020-2027/.test(yil.text));
+    // S33: en kısa dönem; S15: depoda boyuta bağlı varsayılan dönem
+    const kisa = await call('veri_onizle', { senaryo: 'eticaret', boyut: 50, bas: '2026-01-01', bit: '2026-01-10' });
+    assert.ok(kisa.err && /çok kısa/.test(kisa.text) && /2026-01-31/.test(kisa.text), kisa.text);
+    assert.match(l.text, /kucuk 2026-10-01 → 2026-10-31, orta 2026-08-01 → 2026-10-31, buyuk 2026-05-01 → 2026-10-31/);
+    assert.match(l.text, /En kısa dönem: 3 ay/);
     const s = await call('veri_sozlugu', { senaryo: 'ik', boyut: 50, dil: 'en' });
     assert.match(s.text, /# Synthetic Data Workshop: Human resources/); assert.match(s.text, /Labour|İş Kanunu|md\. 53/);
   } finally { await client.close(); }

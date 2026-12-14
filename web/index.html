@@ -32,30 +32,38 @@
 
   <main class="grid">
     <form class="ayar" id="ayar" autocomplete="off" novalidate>
-      <fieldset><legend data-i18n="ay.senaryo">Senaryo</legend><div class="kartlar" id="senaryolar"></div></fieldset>
-      <fieldset><legend data-i18n="ay.boyut">Boyut</legend><div class="seg" id="boyut" role="radiogroup"></div>
+      <fieldset><legend id="lg-senaryo" data-i18n="ay.senaryo">Senaryo</legend><div class="kartlar" id="senaryolar" role="radiogroup" aria-labelledby="lg-senaryo"></div></fieldset>
+      <fieldset><legend id="lg-boyut" data-i18n="ay.boyut">Boyut</legend><div class="seg" id="boyut" role="radiogroup" aria-labelledby="lg-boyut"></div>
         <label class="ozel" id="ozelKutu" hidden><span id="ozelEtiket"></span> <input type="number" id="ozelSayi" min="10" step="100" inputmode="numeric"></label></fieldset>
       <fieldset class="iki"><legend data-i18n="ay.donem">Dönem</legend>
         <label><span data-i18n="ay.bas">Başlangıç</span><input type="date" id="bas" min="2020-01-01" max="2027-12-31"></label>
-        <label><span data-i18n="ay.bit">Bitiş</span><input type="date" id="bit" min="2020-01-01" max="2027-12-31"></label></fieldset>
-      <fieldset><legend data-i18n="ay.mevsim">Mevsimsellik</legend><div class="seg" id="mevsim" role="radiogroup"></div></fieldset>
+        <label><span data-i18n="ay.bit">Bitiş</span><input type="date" id="bit" min="2020-01-01" max="2027-12-31" aria-describedby="bitIpucu"></label>
+        <p class="ipucu" id="bitIpucu" data-i18n="ay.bitIpucu">Bitiş, verinin çekildiği gün sayılır: sipariş, teslim ve iade durumları bu güne göre kurulur. Gelecek bir tarih seçilebilir; veri o gün çekilmiş gibi olur.</p>
+        <p class="ipucu" id="donemNot" data-i18n="ay.donemDepo" hidden>Depoda varsayılan dönem boyuta bağlıdır: Küçük 1 ay, Orta 3 ay, Büyük 6 ay.</p></fieldset>
+      <fieldset><legend id="lg-mevsim" data-i18n="ay.mevsim">Mevsimsellik</legend><div class="seg" id="mevsim" role="radiogroup" aria-labelledby="lg-mevsim"></div></fieldset>
       <fieldset><legend data-i18n="ay.ozel">Senaryo ayarları</legend><div class="ozelAyar" id="ozelAyar"></div></fieldset>
-      <fieldset><legend data-i18n="ay.kirlilik">Kirli sürüm</legend><div class="seg" id="kirlilik" role="radiogroup"></div>
+      <fieldset><legend id="lg-kirlilik" data-i18n="ay.kirlilik">Kirli sürüm</legend><div class="seg" id="kirlilik" role="radiogroup" aria-labelledby="lg-kirlilik"></div>
+        <p class="ipucu" id="kirIpucu"></p>
         <details class="turler" id="turKutu"><summary data-i18n="ay.turler">Hata türleri</summary><div class="cb" id="turler"></div></details></fieldset>
       <fieldset class="iki"><legend data-i18n="ay.tohum">Tohum</legend>
-        <label><span class="sr" data-i18n="ay.tohum">Tohum</span><input type="number" id="tohum" min="0" step="1" inputmode="numeric"></label>
-        <button type="button" class="btn" id="zar" data-i18n="ay.yeniTohum">Yeni tohum</button></fieldset>
+        <label><span class="sr" data-i18n="ay.tohum">Tohum</span><input type="number" id="tohum" min="0" max="2147483646" step="1" inputmode="numeric" aria-describedby="tohumIpucu"></label>
+        <button type="button" class="btn" id="zar" data-i18n="ay.yeniTohum">Yeni tohum</button>
+        <p class="ipucu" id="tohumIpucu" data-i18n="ay.tohumIpucu">Aynı tohum ve aynı ayarlar her zaman aynı veriyi verir; başka bir örnek için tohumu değiştir.</p></fieldset>
       <fieldset><legend data-i18n="ay.bicim">Biçimler</legend><div class="cb" id="bicimler"></div>
         <div class="cb dlist" id="diyalektler"></div></fieldset>
-      <fieldset><legend data-i18n="ay.dil">Sütun adları</legend><div class="seg" id="dil" role="radiogroup"></div></fieldset>
+      <fieldset><legend id="lg-dil" data-i18n="ay.dil">Sütun adları</legend><div class="seg" id="dil" role="radiogroup" aria-labelledby="lg-dil"></div></fieldset>
+      <!-- Eylem çubuğu ekranın altına yapışır: düğmeler, ilerleme ve hata iletisi form uzun olsa da görünür kalır -->
       <div class="eylem">
-        <button type="submit" class="btn primary" id="uretBtn" data-i18n="btn.uret">Veriyi üret</button>
-        <button type="button" class="btn" id="tarifKaydet" data-i18n="btn.tarifKaydet">Tarifi kaydet</button>
-        <button type="button" class="btn" id="tarifYukle" data-i18n="btn.tarifYukle">Tarif yükle</button>
-        <input type="file" id="tarifDosya" accept=".json,application/json" hidden>
+        <div class="dugmeler">
+          <button type="submit" class="btn primary" id="uretBtn" data-i18n="btn.uret">Veriyi üret</button>
+          <button type="button" class="btn" id="tarifKaydet" data-i18n="btn.tarifKaydet">Tarifi kaydet</button>
+          <button type="button" class="btn" id="tarifYukle" data-i18n="btn.tarifYukle">Tarif yükle</button>
+          <input type="file" id="tarifDosya" accept=".json,application/json" hidden>
+        </div>
+        <div class="ilerleme" id="ilerleme" hidden><div class="dolu" id="dolu"></div></div>
+        <p class="hata" id="hata" role="alert" hidden></p>
+        <p class="muted fs13 m0" id="formMsg" role="status"></p>
       </div>
-      <div class="ilerleme" id="ilerleme" hidden><div class="dolu" id="dolu"></div></div>
-      <p class="hata" id="hata" role="alert" hidden></p>
     </form>
 
     <section class="sonuc" id="sonuc" aria-live="polite" hidden>
@@ -63,6 +71,7 @@
         <div><h2 id="ozetBaslik"></h2><p class="m0" id="ozetMetin"></p><p class="muted fs13 m0" id="ozetSure"></p></div>
         <div class="indir"><button type="button" class="btn primary" id="indirBtn" data-i18n="btn.indir">Zip olarak indir</button><span class="muted fs13" id="indirMsg" role="status"></span></div>
       </div>
+      <div class="bayat" id="bayat" role="status" hidden><span data-i18n="bayat">Ayarlar değişti: aşağıdaki sonuç önceki ayarlarla üretildi. İndirmek için yeniden üret.</span> <button type="button" class="btn" id="yenidenBtn" data-i18n="btn.yeniden">Yeniden üret</button></div>
       <div class="tabs" role="tablist" id="tabs"></div>
       <div class="panel" id="panel" role="tabpanel"></div>
     </section>

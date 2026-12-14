@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Arayüz testi (gerçek Chromium, Playwright): çok gözlü taramada (Aralık 2026) bulunan ekran hatalarının geri gelmediğini denetler.
+
+Kullanım:  python3 tests/arayuz_test.py                 # web/ klasörünü boş bir portta kendisi sunar
+           SENTETIK_URL=http://127.0.0.1:8124/ python3 tests/arayuz_test.py
+Gerekenler: pip install playwright && python3 -m playwright install chromium
+İndirilen zip'ler geçici klasöre kaydedilip açılır.
+"""
+import contextlib
+import csv
+import functools
+import http.server
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import zipfile
+
+from playwright.sync_api import sync_playwright
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HATALAR = []
+
+
+def kontrol(ad, kosul, ayrinti=''):
+    print(('  ok  ' if kosul else 'HATA  ') + ad + ('' if kosul else f'  ({ayrinti})'))
+    if not kosul:
+        HATALAR.append(ad)
+
+
+@contextlib.contextmanager
+def sunucu():
+    if os.environ.get('SENTETIK_URL'):
+        yield os.environ['SENTETIK_URL']
+        return
+    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=os.path.join(KOK, 'web'))
+    h.log_message = lambda *a: None
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), h)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        yield f'http://127.0.0.1:{s.server_address[1]}/'
+    finally:
+        s.shutdown()
+
+
+def sonuc_bekle(page, onceki=None):
+    """Üretim bitene kadar bekler; onceki verilirse özet satırı değişene kadar."""
+    page.wait_for_selector('#sonuc:not([hidden])', timeout=60000)
+    page.wait_for_function("!document.getElementById('uretBtn').disabled", timeout=60000)
+    if onceki is not None:
+        page.wait_for_function('o => document.getElementById("ozetSure").textContent !== o', arg=onceki, timeout=60000)
+
+
+def metin(page, sec):
+    return page.eval_on_selector(sec, 'e => e.innerText') if page.query_selector(sec) else ''
+
+
+def gorunur(page, sec):
+    """Öğe görünür ve ekranın içinde mi (iç kaydırma alanında saklı değil)."""
+    return page.eval_on_selector(sec, '''e => { if (e.hidden || !e.offsetParent) return false; const r = e.getBoundingClientRect();
+      const ust = document.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + Math.min(8, r.height / 2));
+      return r.top >= 0 && r.bottom <= innerHeight && !!ust && (e.contains(ust) || ust.contains(e)); }''')
+
+
+def indir(page, tik):
+    with page.expect_download(timeout=90000) as d:
+        tik()
+    return d.value
+
+
+def zip_oku(dl, klasor):
+    yol = os.path.join(klasor, dl.suggested_filename)
+    dl.save_as(yol)
+    return zipfile.ZipFile(yol)
+
+
+def tarif_yukle(page, klasor, ad, icerik):
+    yol = os.path.join(klasor, ad)
+    with open(yol, 'w', encoding='utf-8') as f:
+        f.write(icerik if isinstance(icerik, str) else json.dumps(icerik))
+    page.set_input_files('#tarifDosya', yol)
+    page.wait_for_timeout(300)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d, sunucu() as url, sync_playwright() as pw:
+        br = pw.chromium.launch()
+        konsol = []
+
+        def yeni(adres=url, **k):
+            ctx = br.new_context(locale='tr-TR', viewport={'width': 1366, 'height': 900}, accept_downloads=True, **k)
+            p = ctx.new_page()
+            p.on('pageerror', lambda e: konsol.append(str(e)))
+            p.goto(adres)
+            sonuc_bekle(p)
+            return p
+
+        print('Form düzeni (S04, S03)')
+        page = yeni()
+        ic = page.eval_on_selector('#ayar', 'e => [getComputedStyle(e).overflowY, e.scrollHeight - e.clientHeight]')
+        kontrol('S04 ayar formunda işaretsiz iç kaydırma yok', ic[0] not in ('auto', 'scroll') and ic[1] <= 1, ic)
+        kontrol('S04 "Veriyi üret" ilk görünümde ekranda', gorunur(page, '#uretBtn'))
+        page.fill('#bas', '2026-05-01'); page.fill('#bit', '2026-01-01'); page.click('#uretBtn')
+        kontrol('S03 dönem hatası ekranda görünür', gorunur(page, '#hata') and 'bitişten sonra' in metin(page, '#hata'), metin(page, '#hata'))
+
+        print('Eski sonuç (S01, S02)')
+        page = yeni()
+        sure = metin(page, '#ozetSure')
+        page.click('[data-senaryo="depo"]'); page.click('[data-kir="yok"]')
+        kontrol('S01 ayar değişince "eski sonuç" uyarısı çıkar', page.is_visible('#bayat') and 'Ayarlar değişti' in metin(page, '#bayat'), metin(page, '#bayat'))
+        kontrol('S01 eski sonuç indirilemez', page.is_disabled('#indirBtn'))
+        page.click('#yenidenBtn'); sonuc_bekle(page, sure)
+        kontrol('S01 yeniden üretince uyarı kalkar, sonuç yeni ayarlarla', page.is_hidden('#bayat') and 'Depo' in metin(page, '#ozetSure') and page.is_enabled('#indirBtn'), metin(page, '#ozetSure'))
+        z = zip_oku(indir(page, lambda: page.click('#indirBtn')), d)
+        adlar = z.namelist()
+        kontrol('S01 inen zip yeni ayarların: depo, kirli klasörü yok', all('/kirli/' not in n for n in adlar) and any(n.endswith('/temiz/csv/toplama_gorevi.csv') for n in adlar), adlar[:6])
+        page.fill('#bas', '2019-01-01'); page.click('#uretBtn')
+        kontrol('S02 hata olunca eski sonuç indirilemez ve eski diye işaretli', 'Bayram tarihleri' in metin(page, '#hata') and page.is_disabled('#indirBtn') and gorunur(page, '#bayat'), metin(page, '#hata'))
+
+        print('Doğrulama (S29, S30, S31, S32, S56, S57, S18)')
+        page = yeni()
+        sure = metin(page, '#ozetSure')
+        alan = page.locator('[data-ayar="iade"]')
+        alan.fill('999'); page.click('#uretBtn')
+        kontrol('S29 aralık dışı oran üretmez, alanı ve aralığı söyler', 'İade oranı' in metin(page, '#hata') and '0 ile 30' in metin(page, '#hata') and alan.get_attribute('aria-invalid') == 'true' and metin(page, '#ozetSure') == sure, metin(page, '#hata'))
+        alan.fill('7')
+        page.click('[data-boyut="ozel"]')
+        for v, bek in [('5', 'en az 10'), ('', 'en az 10'), ('1.5', 'en az 10'), ('10000000', 'MCP')]:
+            page.fill('#ozelSayi', v); page.click('#uretBtn')
+            kontrol(f'S30/S56 özel boyut {v or "boş"} reddedilir', bek in metin(page, '#hata') and metin(page, '#ozetSure') == sure, metin(page, '#hata'))
+        page.click('[data-boyut="kucuk"]')
+        for v in ['-1', '1.5', '']:
+            page.fill('#tohum', v); page.click('#uretBtn')
+            kontrol(f'S31 tohum {v or "boş"} reddedilir', 'Tohum' in metin(page, '#hata'), metin(page, '#hata'))
+        page.fill('#tohum', '0'); page.click('#uretBtn'); sonuc_bekle(page, sure)
+        kontrol('S31 tohum 0 kabul edilir ve 0 olarak üretilir', 'tohum 0' in metin(page, '#ozetSure'), metin(page, '#ozetSure'))
+        page.fill('#bas', ''); page.click('#uretBtn')
+        kontrol('S32 boş başlangıç tarihi reddedilir', 'Başlangıç geçerli bir tarih' in metin(page, '#hata'), metin(page, '#hata'))
+        page.fill('#bas', '2025-01-01')
+        page.evaluate("document.getElementById('turKutu').open = true")
+        for cb in page.query_selector_all('[data-tur]'):
+            cb.uncheck()
+        page.click('#uretBtn')
+        kontrol('S57 hata türü seçilmeden kirli sürüm üretilmez', 'En az bir hata türü' in metin(page, '#hata'), metin(page, '#hata'))
+        page.check('[data-tur="eksik"]')
+        sure = metin(page, '#ozetSure')
+        page.click('[data-boyut="ozel"]'); page.fill('#ozelSayi', '10'); page.click('#uretBtn'); sonuc_bekle(page, sure)
+        page.click('#tab-anahtar')
+        turler = page.eval_on_selector_all('[data-anfiltre]', 'l => l.map(x => x.dataset.anfiltre).filter(Boolean)')
+        kontrol('S57 yalnız seçilen hata türü üretilir', turler == ['eksik'], turler)
+        kontrol('S18 hedef sapınca özet "hepsi geçti" ile yetinmez', 'toleransın dışında' in metin(page, '#ozetMetin'), metin(page, '#ozetMetin'))
+        page.click('#tab-dogrulama')
+        kontrol('S18 doğrulamada tolerans sütunu', 'Tolerans' in metin(page, '#panel') and '±%5' in metin(page, '#panel'), metin(page, '#panel')[:200])
+
+        print('Biçim, tarif (S35, S34, S53)')
+        page = yeni()
+        for cb in page.query_selector_all('[data-bicim]'):
+            cb.uncheck()
+        page.click('#indirBtn'); page.wait_for_timeout(300)
+        kontrol('S35 biçim seçilmeden indirme yapılmaz, nedeni yazar', 'en az bir biçim' in metin(page, '#indirMsg'), metin(page, '#indirMsg'))
+        page.check('[data-bicim="csv"]')
+        dl = indir(page, lambda: page.click('#tarifKaydet'))
+        kontrol('S53 "Tarifi kaydet" ekranda onay verir', 'Tarif kaydedildi' in metin(page, '#formMsg') and dl.suggested_filename.endswith('.json'), metin(page, '#formMsg'))
+        tarif_yukle(page, d, 'uzay.json', {'senaryo': 'uzay', 'tohum': 'abc'})
+        kontrol('S34 bilinmeyen senaryolu tarif yüklenmez', 'Bilinmeyen senaryo: uzay' in metin(page, '#hata') and page.get_attribute('[data-senaryo="eticaret"]', 'aria-checked') == 'true', metin(page, '#hata'))
+        tarif_yukle(page, d, 'depo.json', {'senaryo': 'depo', 'ayar': {'verim': 5000}})
+        kontrol('S34 aralık dışı ayarlı tarif yüklenmez', 'Saatlik toplama' in metin(page, '#hata') and '30 ile 200' in metin(page, '#hata'), metin(page, '#hata'))
+
+        print('Cevap anahtarı ve kirli önizleme (S08, S47, S68, S07, S46)')
+        page = yeni()
+        page.click('#tab-anahtar')
+        chip = page.locator('[data-anfiltre="tarihMantik"]')
+        toplam = int(re.sub(r'\D', '', chip.inner_text().split()[-1]))
+        chip.click()
+        satir = page.eval_on_selector_all('#panel tbody tr', 'l => l.length')
+        kontrol('S08 tür süzgeci yalnız ilk yüklenen kayıtlarda aramaz', satir == min(200, toplam) and satir > 0, (satir, toplam))
+        kontrol('S47 seçili süzgeç aria-pressed', page.get_attribute('[data-anfiltre="tarihMantik"]', 'aria-pressed') == 'true')
+        page.click('#tab-onizleme'); page.click('[data-surum="kirli"]')
+        page.select_option('#tabloSec', 'musteri')
+        sec = page.eval_on_selector('#tabloSec', 'e => e.selectedOptions[0].textContent')
+        alt = metin(page, '#panel p')
+        kontrol('S07 kirli görünümde listedeki satır sayısı kirli sürümün', re.search(r'\(([\d.]+)\)', sec).group(1) in alt, (sec, alt))
+        page.focus('#tabloSec')
+        for _ in range(40):
+            page.keyboard.press('Tab')
+            if page.evaluate("document.activeElement.classList.contains('kirb')"):
+                break
+        bilgi = metin(page, '#kirBilgi')
+        kontrol('S68 kirli hücrenin temiz değeri klavyeyle ulaşılır', 'Temiz değer' in bilgi or 'asıl satır' in bilgi, bilgi)
+        sr = page.eval_on_selector('td.kir .kirb', 'e => e.textContent')
+        kontrol('S68 ekran okuyucu temiz değeri okur', 'temiz değer' in sr, sr)
+        page.focus('[data-boyut="kucuk"]'); page.keyboard.press('ArrowRight')
+        odak = page.evaluate("document.activeElement.dataset.boyut + ':' + document.activeElement.getAttribute('aria-checked')")
+        kontrol('S46 radyo grubunda ok tuşu seçimi ve odağı taşır', odak == 'orta:true', odak)
+        ad = page.eval_on_selector('#boyut', 'e => document.getElementById(e.getAttribute("aria-labelledby")).textContent')
+        kontrol('S46 radyo grubunun erişilebilir adı var', ad.strip() == 'Boyut', ad)
+
+        print('İngilizce (S36, S05, S06, S38, S39)')
+        page = yeni(url + '?lang=en')
+        page.click('[data-dil="en"]'); sure = metin(page, '#ozetSure'); page.click('#uretBtn'); sonuc_bekle(page, sure)
+        alt = metin(page, '#panel p')
+        kontrol('S36 önizleme açıklaması İngilizce', not re.search(r'[çğıöşüÇĞİÖŞÜ]', alt), alt)
+        page.click('#tab-sozluk')
+        sozluk = re.sub(r'"[^"\n]*"|Yıldız Ev & Yaşam', '', metin(page, '#panel'))
+        kalan = [l for l in sozluk.split('\n') if re.search(r'[çğıöşüÇĞİÖŞÜ]', l)]
+        kontrol('S36 veri sözlüğü İngilizce', not kalan, kalan[:3])
+        kontrol('S06 sözlükte FK İngilizce adlara gider', 'FK → category.category_id' in sozluk and 'kategori.' not in sozluk)
+        page.click('#tab-anahtar')
+        tablolar = set(page.eval_on_selector_all('#panel tbody tr td:nth-child(2)', 'l => l.map(x => x.textContent)'))
+        kontrol('S05 ekrandaki anahtar İngilizce tablo adlarıyla', tablolar and tablolar <= {'category', 'product', 'customer', 'orders', 'order_line', 'payment', 'shipment', 'return_request'}, tablolar)
+        z = zip_oku(indir(page, lambda: page.click('#indirBtn')), d)
+        kok = z.namelist()[0].split('/')[0]
+        anahtar = list(csv.reader(io.StringIO(z.read(f'{kok}/dirty/error_key.csv').decode('utf-8-sig'))))
+        kontrol('S05 error_key.csv İngilizce başlık ve tablo adlarıyla', anahtar[0][:4] == ['row_no', 'table', 'primary_key', 'column'] and {r[1] for r in anahtar[1:]} <= {'category', 'product', 'customer', 'orders', 'order_line', 'payment', 'shipment', 'return_request'}, anahtar[:2])
+        urun = list(csv.reader(io.StringIO(z.read(f'{kok}/dirty/csv/product.csv').decode('utf-8-sig'))))
+        bag = [r for r in anahtar[1:] if r[1] == 'product' and r[3]]
+        kontrol('S05 anahtar satırı kirli dosyadaki hücreyi gösterir', bag and all(urun[int(r[0]) - 1][urun[0].index(r[3])] == r[6] for r in bag), bag[:2])
+        sql = z.read(f'{kok}/clean/sql/eticaret_tsql.sql').decode('utf-8')
+        kontrol('S39 İngilizce SQL\'de ayrılmış "return" tablo adı yok', 'CREATE TABLE return (' not in sql and 'CREATE TABLE return_request (' in sql)
+        kontrol('S38 İngilizce SQL açıklamaları İngilizce', '-- Dialect: tsql' in sql and ' satır' not in sql)
+
+        print('Kullanıcı kararları (S15, S33, S58, S73, S74, S16, S52, S69, S49)')
+        page = yeni()
+        tarih = lambda: (page.input_value('#bas'), page.input_value('#bit'))
+        page.click('[data-senaryo="depo"]')
+        kontrol('S15 depo Küçük varsayılan dönemi 1 ay', tarih() == ('2026-10-01', '2026-10-31') and page.is_visible('#donemNot'), tarih())
+        page.click('[data-boyut="orta"]')
+        kontrol('S15 Orta seçilince dönem 3 ay', tarih() == ('2026-08-01', '2026-10-31'), tarih())
+        page.click('[data-boyut="buyuk"]')
+        kontrol('S15 Büyük seçilince dönem 6 ay', tarih() == ('2026-05-01', '2026-10-31'), tarih())
+        page.fill('#bas', '2026-09-01'); page.click('[data-boyut="kucuk"]')
+        kontrol('S15 kullanıcının yazdığı tarih boyut değişince ezilmez', tarih() == ('2026-09-01', '2026-10-31'), tarih())
+        page.fill('#bas', '2026-10-01'); page.fill('#bit', '2026-10-03'); page.click('#uretBtn')
+        kontrol('S33 depoda 1 haftadan kısa dönem reddedilir, en erken bitişi söyler', 'en az 1 hafta' in metin(page, '#hata') and '2026-10-07' in metin(page, '#hata') and page.get_attribute('#bit', 'aria-invalid') == 'true', metin(page, '#hata'))
+        page.fill('#bit', '2026-10-31')
+        kontrol('S58 bitiş ipucu: dönem sonu verinin çekildiği gün', 'verinin çekildiği gün' in metin(page, '#bitIpucu') and page.get_attribute('#bit', 'aria-describedby') == 'bitIpucu')
+        kontrol('S73 tohum ve kirlilik oranı ipuçları', 'aynı veriyi' in metin(page, '#tohumIpucu') and '%0,3' in metin(page, '#kirIpucu') and '%3' in metin(page, '#kirIpucu'), metin(page, '#kirIpucu'))
+        sure = metin(page, '#ozetSure')
+        kilit = page.evaluate("() => { document.getElementById('uretBtn').click(); return [...document.querySelectorAll('#ayar fieldset')].every(f => f.disabled); }")
+        kontrol('S74 üretim sürerken form denetimleri kapalı', kilit)
+        sonuc_bekle(page, sure)
+        kontrol('S74 üretim bitince form açılır', page.evaluate("() => [...document.querySelectorAll('#ayar fieldset')].every(f => !f.disabled)"))
+        page.click('#tab-dogrulama')
+        kontrol('S16 Doğrulama\'da kadro doluluğu', 'Kadro doluluğu (satır / toplayıcı-saat)' in metin(page, '#panel') and 'doluluk %' in metin(page, '#panel'), metin(page, '#panel')[:300])
+        page.click('#tab-egilim')
+        kontrol('S15 kısa dönemde eğilim günlük', 'Günlük toplama satırı' in metin(page, '#panel h3'), metin(page, '#panel h3'))
+        eks = page.eval_on_selector_all('#panel svg text.eks[text-anchor="end"]', 'l => l.map(x => x.textContent)')
+        say = [float(x.replace('.', '').replace(',', '.')) for x in eks]
+        adim = say[1] - say[0] if len(say) > 1 else 0
+        kontrol('S52 eğilim ekseni yuvarlak değerler', say[0] == 0 and adim > 0 and all(abs(v - i * adim) < 1e-6 for i, v in enumerate(say)) and re.match(r'^(1|2|25|5)0*$', str(int(adim)) if adim >= 1 else '1'), eks)
+        page.click('.egtablo summary')
+        satir = page.eval_on_selector_all('.egtablo tbody tr', 'l => l.length')
+        kontrol('S69 eğilim değerleri tablo olarak (31 gün)', satir == 31, satir)
+
+        tel = br.new_context(locale='tr-TR', viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True).new_page()
+        tel.on('pageerror', lambda e: konsol.append(str(e)))
+        tel.goto(url); sonuc_bekle(tel)
+        once = tel.eval_on_selector('#tabs', 'e => [e.scrollWidth > e.clientWidth, e.classList.contains("devam")]')
+        tel.eval_on_selector('#tabs', 'e => { e.scrollLeft = e.scrollWidth; e.dispatchEvent(new Event("scroll")); }')
+        sonra = tel.eval_on_selector('#tabs', 'e => e.classList.contains("devam")')
+        kontrol('S49 telefonda sekmelerin devamı işaretli, sona kayınca işaret kalkar', once == [True, True] and sonra is False, (once, sonra))
+
+        kontrol('sayfa hatası yok', not konsol, konsol[:3])
+        br.close()
+    print('\n' + (f'{len(HATALAR)} HATA: ' + ', '.join(HATALAR) if HATALAR else 'Arayüz testi: hepsi geçti'))
+    sys.exit(1 if HATALAR else 0)
+
+
+if __name__ == '__main__':
+    main()

@@ -63,11 +63,11 @@ Sipariş sayısı günlere `gunlereDagit` ile dağıtılır: her güne beklenen 
 
 ### 4.3 Senaryolar
 - **E-ticaret:** dönem başında N × 0,12 kayıtlı müşteri vardır (yoksa ilk ay herkes "yeni müşteri" olur ve ilk müşteriler onlarca sipariş toplar: bu hata gerçekten yaşandı). Sipariş başına yeni müşteri olasılığı 0,33. Kargo süresi bölgeye göre, iade teslimden sonra ve kategoriye özgü oranla. Fiyat yıllık enflasyonla artar, `...9,90`'a yuvarlanır.
-- **Depo:** depo kodları ve sütunlar Sorgu Haritası örnek sorgusuyla aynı. Vardiya verimi sabah 1,0 / akşam 0,97 / gece 0,9; görev süresinin ortancası hedef verime göre **kalibre edilir**: `(3600/verim − 6,6) / 1,063 × verim / hız`. Bu formül bulunmadan verim 85 hedefine karşı 64 çıkıyordu; nedeni görevler arası boşluklar ve lognormalin ortalamasının ortancadan büyük olması. HDK deposu 2024 sonunda kapanmıştır (`aktif = 0`): "kapalı depoyu filtrelemeyi unutma" alıştırması.
-- **İK:** yönetici kendine bağlı yabancı anahtar (`yonetici_id → personel`). İşten ayrılma ilk 4 ayda 1,5 kat (gerçekte yeni gelen daha çok ayrılır; bu yüzden gerçekleşen oran hedefin biraz üstünde olabilir, ekranda not olarak yazar). İzin hakkı İş Kanunu md. 53: 1-5 yıl 14, 5-15 yıl 20, 15+ yıl 26 gün; 50 yaş ve üstü en az 20.
+- **Depo:** depo kodları ve sütunlar Sorgu Haritası örnek sorgusuyla aynı. Vardiya verimi sabah 1,0 / akşam 0,97 / gece 0,9; görev süresinin ortancası hedef verime göre **kalibre edilir**: `(3600/verim − 6,6) / 1,063 × verim / hız`. Bu formül bulunmadan verim 85 hedefine karşı 64 çıkıyordu; nedeni görevler arası boşluklar ve lognormalin ortalamasının ortancadan büyük olması. HDK deposu 2024 sonunda kapanmıştır (`aktif = 0`): "kapalı depoyu filtrelemeyi unutma" alıştırması. **Dönem boyuta bağlıdır** (Küçük 1 ay, Orta 3 ay, Büyük 6 ay; `tanim.donemBoyut`, `varsayilanDonem()`): eskiden 40.000 satır 22 aya yayılıyor, toplayıcı başına günde 4-5 satır düşüyordu ve "saatlik toplama" yalnız görev süresine baktığı için bunu görmüyordu. Doğrulama'daki **kadro doluluğu** (tamamlanan satır / vardiyaya çağrılan toplayıcı × net 7,5 saat) bu sapmayı görünür kılar. Kısa dönem başka bir hatayı da açtı: dönem başı kadrosunun öğrenme sayacı sıfırdan başladığı için 1 aylık veride herkes "yeni başlayan" görünüyor, hız %20 düşük ve hata oranı 2,5 kat çıkıyordu; sayaç artık işe girişten dönem başına kadarki iş günüyle başlar. **Bilinen sınır:** her depo ve vardiyada en az bir toplayıcı olduğu için Küçük boyutta doluluk ~%20; vardiya sayısını hacme bağlamak ayrı karar (kapsam dışı bırakılan seçenek C).
+- **İK:** yönetici kendine bağlı yabancı anahtar (`yonetici_id → personel`). İşten ayrılma ilk 4 ayda 1,5 kat (gerçekte yeni gelen daha çok ayrılır; bu yüzden gerçekleşen oran hedefin biraz üstünde olabilir, ekranda not olarak yazar). İzin hakkı İş Kanunu md. 53: 1-5 yıl 14, 5-15 yıl 20, 15+ yıl 26 gün; 50 yaş ve üstü en az 20 (hizmet yılına göre; takvim yılı politikası bilinçli olarak eklenmedi). **Yıllık bant tablosu** `pozisyon_bant` (pozisyon, yıl, alt, üst): bant her Ocak zammıyla güncellenir, işe giriş ücreti ve kişisel zamlar aynı kuralı kullanır (`zamCarpani`). Böylece "bant dışı çalışan" sorgusu ücretin yılındaki bantla JOIN'lenir; eskiden dönem başı bandıyla karşılaştırınca 257 kişiden 217'si bant dışı görünüyordu, şimdi %5-10.
 
 ### 4.4 Kirli sürüm (`kirlet.js`)
-Temiz tabloların kopyasında seçilen hücreler bozulur ve her biri anahtara yazılır: `satir` (dosyadaki satır no: başlık 1. satır olduğu için dizi indeksi + 2), tablo, birincil anahtar, sütun, tür, temiz ve kirli değer. Yinelenen satırlar ve yetim kayıtlar satır ekler, anahtarda satır olarak durur. `anahtarUygula` anahtarı tersten uygular; testte 3 senaryo × 3 düzeyde veri temiz sürüme **birebir** döner. Bozuk karakter (`Gümüşhane → GÃ¼mÃ¼ÅŸhane`) gerçek hayattaki UTF-8'in cp1252 diye okunması hatasının aynısıdır.
+Temiz tabloların kopyasında seçilen hücreler bozulur ve her biri anahtara yazılır: `satir` (dosyadaki satır no: başlık 1. satır olduğu için dizi indeksi + 2), tablo, birincil anahtar, sütun, tür, temiz ve kirli değer. Yinelenen satırlar ve yetim kayıtlar satır ekler, anahtarda satır olarak durur. `anahtarUygula` anahtarı tersten uygular; testte 3 senaryo × 3 düzeyde veri temiz sürüme **birebir** döner. Anahtar en çok 200.000 kayıt tutar: `beklenenHata()` üretimden önce beklenen sayıyı hesaplar, sınırı aşıyorsa bütün oranlar **aynı katsayıyla** düşürülür (yoksa sınır ilk tablolarda dolar, son tablolar hiç kirlenmezdi); katsayı sözlüğe yazılır. Bozuk karakter (`Gümüşhane → GÃ¼mÃ¼ÅŸhane`) gerçek hayattaki UTF-8'in cp1252 diye okunması hatasının aynısıdır.
 
 ### 4.5 Dışa aktarım (`disa.js`)
 - **CSV:** `;` ayraç, ondalık virgül, UTF-8 BOM: Türkçe Excel çift tıklamayla doğru açar. `=`, `@`, sekme ile ya da arkasından sayı gelmeyen `+`/`-` ile başlayan hücreye `'` eklenir (CSV formül enjeksiyonu); `-1.234,50` gibi sayı metinleri dokunulmadan kalır.
@@ -92,7 +92,7 @@ Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varl
 
 ## 7. Testler
 
-`cd mcp && npm test` → 11 test, ~25 sn.
+`cd mcp && npm test` → 28 test, ~30 sn. Arayüz: `python3 tests/arayuz_test.py` (Playwright, Chromium; CI'da ayrı iş).
 
 | Test | Ne kanıtlar |
 |---|---|
@@ -105,7 +105,10 @@ Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varl
 | SQL | SQLite'ta gerçekten çalışır, `PRAGMA foreign_key_check` boş, `_ham` yüklenir, 6 diyalekt üretilir; Sorgu Haritası örnek raporu 4 aktif depo döndürür |
 | Gizlilik | TC/telefon/IBAN sütunu yok, e-postalar `.test` ve benzersiz |
 | Hız | 100 bin sipariş (~360 bin satır) < 10 sn |
-| MCP | 4 araç, web ile bayt bayt aynı CSV, üzerine yazmama, izinli klasör dışı, dönem sınırı |
+| MCP | 4 araç, web ile bayt bayt aynı CSV, üzerine yazmama, izinli klasör dışı, dönem sınırı, en kısa dönem, depoda boyuta göre dönem |
+| Tarama bulguları (`tarama-bulgulari.test.mjs`) | Çok gözlü taramanın (Aralık 2026) veri hataları: İngilizce anahtar veriye bağlanır, izin çakışmaz, izinde devamsızlık yok, hizmet yılı hakkı aşılmaz (hak bağımsız hesaplanır), dönem içi işe girenin ücreti, metin olarak sayı CSV'de temizden farklı, anahtar sınırında anahtarsız hata yok, iade ödemesi, sipariş tek toplayıcıda, tarif doğrulaması, tohum 0, ayrılmış sözcük listesi; kullanıcı kararları: depo dönemi ve kadro doluluğu (bağımsız hesap), `pozisyon_bant` (bant değeri ve bant dışı oranı bağımsız, SQLite'ta yıla göre JOIN), en kısa dönem, sınırda eşit ölçekleme (tablo payları), anahtar notları, Excel'de anahtar sayfası |
+| Çeviri (`i18n.test.mjs`) | TR/EN anahtar ve yer tutucu eşitliği, İngilizcede Türkçe harf yok, HTML ve koddaki her anahtar katalogda |
+| Arayüz (`arayuz_test.py`) | Eski sonuç uyarısı ve indirme kilidi, hata iletisi ekranda, form iç kaydırmasız, doğrulama iletileri, tarif yükleme, anahtar süzgeci, kirli hücre klavyeyle, radyo grubunda ok tuşu, İngilizce sözlük/anahtar/SQL; inen zip'ler açılıp okunur |
 
 Elle (bu oturumda): PostgreSQL 16'da betik yüklendi ve Sorgu Haritası örnek sorgusu çalıştı; LibreOffice Excel dosyalarını açtı; 390 ve 1350 px'te taşma yok, konsol hatası yok, koyu tema.
 
@@ -138,6 +141,7 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 ## 9. Bilinen sınırlar ve sonraki adımlar
 
 - Dönem 2020-2027 (bayram tablosu). 2028 için Diyanet tarihleri eklenmeli.
+- En kısa dönem: e-ticaret 1 ay, depo 1 hafta, İK 3 ay (`tanim.enKisa`, `tarifSorunlari` → `donemKisa`). Dönem sonu "verinin çekildiği gün"dür; gelecek tarih serbest. **Şöyle daha iyi olur:** eğitimde gerçekçilik istenirse ayrı "veri tarihi" alanı (seçenek C): dönem gelecekte olabilir, veri tarihinden sonraki siparişler "Hazırlanıyor".
 - Konum il düzeyinde; **ilçe yok** (kapsam belgesinde il+ilçe yazıyordu, düzeltildi). İlçe eklemek için TÜİK ilçe nüfusu gerekir. **Şöyle daha iyi olur:** önce yalnız büyük 5 ilin ilçeleri.
 - Tarayıcıda 1,2 milyon satır sınırı (bellek); daha büyüğü MCP ile.
 - Senaryo eklemek kolay ama elle; "kendi şemanı tanımla" yok (bilinçli: tutarlılık kuralları senaryoya özgü).

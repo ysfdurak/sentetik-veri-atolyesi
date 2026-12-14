@@ -3,6 +3,7 @@
 // rakamla devam etmeyen "+"/"-" ile başlayan metnin başına ' konur. Üretilen veride bu kalıp yoktur; koruma
 // yine de durur (ileride kullanıcı girdisi eklenirse).
 import { TURLER } from './kirlet.js';
+import { t as tt, turAdi, notYaz } from './i18n.js';
 
 export const DIYALEKTLER = ['tsql', 'postgres', 'mysql', 'oracle', 'bigquery', 'sqlite'];
 export const XLSX_SINIR = { satir: 1048575, hucre: 6_000_000 };
@@ -85,9 +86,10 @@ export function sqlDeger(v, tur, d) {
 }
 export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) {
   const out = []; const tad = t => (dil === 'en' ? t.en : t.ad) + (ham ? '_ham' : '');
-  out.push(`-- ${baslik}`.trim(), `-- Diyalekt: ${d}${ham ? ' · kirli (ham) sürüm: tüm sütunlar metin, anahtar kısıtı yok' : ''}`, '');
+  const L = (k, p) => tt(dil, k, p);
+  out.push(`-- ${baslik}`.trim(), `-- ${L('sql.diyalekt', { d })}${ham ? ' · ' + L('sql.ham') : ''}`, '');
   if (d === 'tsql') out.push('SET NOCOUNT ON;', '');
-  if (d === 'bigquery') out.push('-- Tablolar varsayılan veri kümesine oluşturulur (bq --dataset_id ya da sorgu ayarlarından seçin).', '');
+  if (d === 'bigquery') out.push(`-- ${L('sql.bigquery')}`, '');
   const fkSonra = [];
   for (const t of tablolar) {
     const cols = t.sutunlar.map(c => `  ${ad(c, dil)} ${TIP[ham ? 'ham' : c.tur][d]}${!ham && !c.bos && c.pk && d !== 'bigquery' ? ' NOT NULL' : ''}`);
@@ -106,7 +108,7 @@ export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) 
     const kol = t.sutunlar.map(c => ad(c, dil)).join(', ');
     const turler = t.sutunlar.map(c => ham ? 'text' : c.tur);
     const n = BATCH[d]; let k = 0;
-    out.push(`-- ${tad(t)}: ${t.satirlar.length} satır`);
+    out.push(`-- ${tad(t)}: ${L('sql.satir', { n: t.satirlar.length })}`);
     for (let i = 0; i < t.satirlar.length; i += n) {
       const parca = t.satirlar.slice(i, i + n).map(r => `(${r.map((v, j) => sqlDeger(ham && v != null ? String(v) : v, turler[j], d)).join(', ')})`);
       if (d === 'oracle') out.push(`INSERT ALL\n${parca.map(p => `  INTO ${tad(t)} (${kol}) VALUES ${p}`).join('\n')}\nSELECT 1 FROM DUAL;`);
@@ -116,7 +118,7 @@ export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) 
     if (d === 'tsql') out.push('GO');
     out.push('');
   }
-  if (fkSonra.length) out.push('-- Yabancı anahtarlar veri yüklendikten sonra eklenir (kendine başvuran tablolar için)', ...fkSonra, '');
+  if (fkSonra.length) out.push(`-- ${L('sql.fk')}`, ...fkSonra, '');
   if (d === 'oracle') out.push('COMMIT;');
   return out.join('\n') + '\n';
 }
@@ -128,8 +130,21 @@ export function json(t, dil = 'tr') {
 }
 
 // --- hata anahtarı ---
-export function anahtarCsv(kirli, metin, opt) {
-  const t = { sutunlar: ['satir_no', 'tablo', 'birincil_anahtar', 'sutun', 'hata_turu', 'temiz_deger', 'kirli_deger', 'aciklama'].map(x => ({ ad: x, tur: 'text' })), satirlar: kirli.anahtar.map(a => [a.satir, a.tablo, a.pk, a.sutun || '', metin.tur(a.tur), a.temiz, a.kirli === null && a.sutun ? 'NULL' : a.kirli, a.not]) };
-  return csv(t, opt);
+// Tablo ve sütun adları veri dosyalarıyla aynı dilde yazılır (İngilizce pakette product.csv / list_price), yoksa anahtar
+// veriye bağlanamaz. Kirli hücre NULL ise CSV'deki gibi boş yazılır; "NULL" metni olan hücreden ayrımı açıklamada.
+export const ANAHTAR_SUTUN = { tr: ['satir_no', 'tablo', 'birincil_anahtar', 'sutun', 'hata_turu', 'temiz_deger', 'kirli_deger', 'aciklama'], en: ['row_no', 'table', 'primary_key', 'column', 'error_type', 'clean_value', 'dirty_value', 'note'] };
+export function adCevir(tablolar, dil) {
+  const T = new Map(tablolar.map(t => [t.ad, t]));
+  return (tablo, sutun) => {
+    const t = T.get(tablo); if (!t) return sutun ?? tablo;
+    if (sutun == null) return dil === 'en' ? t.en : t.ad;
+    const c = t.sutunlar.find(x => x.ad === sutun); return c ? ad(c, dil) : sutun;
+  };
 }
+// Anahtar tablo olarak (CSV ve Excel'in "hata_anahtari" sayfası aynı satırları yazar)
+export function anahtarTablo(kirli, dil = 'tr') {
+  dil = dil === 'en' ? 'en' : 'tr'; const n = adCevir(kirli.tablolar, dil), ad = dil === 'en' ? 'error_key' : 'hata_anahtari';
+  return { ad, en: ad, sutunlar: ANAHTAR_SUTUN[dil].map((x, i) => ({ ad: x, tur: i === 0 ? 'int' : 'text' })), satirlar: kirli.anahtar.map(a => [a.satir, n(a.tablo), a.pk, a.sutun ? n(a.tablo, a.sutun) : '', turAdi(a.tur, dil), a.temiz, a.kirli, a.nk ? notYaz(a.nk, dil, n) : a.not]) };
+}
+export function anahtarCsv(kirli, opt = {}) { return csv(anahtarTablo(kirli, opt.dil), opt); }
 export { TURLER };

@@ -109,7 +109,7 @@ test('Excel: metinler satır içi metin, tarihler tarih hücresi, formül yok', 
   const r = uret({ senaryo: 'ik', boyut: 80, kirlilik: { duzey: 'agir' } });
   const bytes = await xlsx(JSZip, r.kirli.tablolar);
   const z = await JSZip.loadAsync(bytes);
-  const x = await z.file('xl/worksheets/sheet3.xml').async('string');
+  const x = await z.file(`xl/worksheets/sheet${r.kirli.tablolar.findIndex(t => t.ad === 'personel') + 1}.xml`).async('string');
   assert.ok(!/<f>/.test(x), 'formül hücresi yok');
   assert.match(x, /t="inlineStr"><is><t xml:space="preserve">S00001</);
   assert.match(x, / s="2"><v>\d+<\/v>/, 'tarih hücresi');

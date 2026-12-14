@@ -78,7 +78,7 @@ export const DEPO = {
   'personel.ad': A('Ad (kurgusal)', 'First name (fictional)'),
   'personel.soyad': A('Soyad (kurgusal)', 'Last name (fictional)'),
   'personel.depo_kodu': A('Çalıştığı depo', 'Warehouse the person works in'),
-  'personel.vardiya': A('Sabit vardiyası: Sabah (08-16), Akşam (16-24), Gece (00-08)', 'Fixed shift: "Sabah" (morning, 08-16), "Akşam" (evening, 16-24), "Gece" (night, 00-08)'),
+  'personel.vardiya': A('Sabit vardiyası: Sabah (08-16), Akşam (16-24), Gece (00-08); depoda yalnız açılan vardiyalara kadro alınır', 'Fixed shift: "Sabah" (morning, 08-16), "Akşam" (evening, 16-24), "Gece" (night, 00-08); staff are hired only for shifts that open in the warehouse'),
   'personel.rol': A('Toplayıcı ya da Vardiya amiri', '"Toplayıcı" (picker) or "Vardiya amiri" (shift supervisor)'),
   'personel.ise_giris': A('İşe giriş günü', 'Hiring date'),
   'personel.isten_cikis': A('Ayrılış günü; çalışıyorsa boş. Kapanan depo personeli kapanış günü ayrılır', 'Leaving date; empty if still employed. Staff of the closed warehouse leave on the closing day'),
@@ -107,7 +107,7 @@ export const DEPO = {
   'toplama_hatasi.tespit_yeri': A('Paketleme kontrolü (%80) ya da Müşteri şikâyeti (%20)', '"Paketleme kontrolü" (packing check, 80%) or "Müşteri şikâyeti" (customer complaint, 20%)'),
   'verim_hedefi.hedef_id': A('Hedef numarası', 'Target number'),
   'verim_hedefi.depo_kodu': A('Depo (yalnız açık depolar)', 'Warehouse (open warehouses only)'),
-  'verim_hedefi.vardiya': A('Vardiya', 'Shift'),
+  'verim_hedefi.vardiya': A('Vardiya; yalnız açılan vardiyalar (vardiya hacme göre açılır, açılmayanın hedefi yoktur)', 'Shift; only shifts that open (shifts open by volume; a shift that does not open has no target)'),
   'verim_hedefi.saatlik_hedef': A('Saatlik toplama hedefi (satır/saat); gece düşük, yeni raf düzenli depolarda (GBZ, KML) yüksek', 'Hourly pick target (lines per hour); lower at night, higher in warehouses with a newer layout (GBZ, KML)'),
   'verim_hedefi.gecerlilik_baslangic': A('Hedefin geçerli olduğu ilk gün', 'First day the target is valid')
 };

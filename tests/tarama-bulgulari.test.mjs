@@ -302,9 +302,10 @@ test('csv okuyucu yardımcı kendini doğrular', () => {
 
 // --- Kullanıcı kararları (14 Aralık 2026): S15/S16, S13, S33, S43, S55 ---
 
-test('S15/S16: depoda dönem boyuta bağlı, satır sayıları aynı; kadro doluluğu ölçüsü veriden bağımsız hesapla tutar', () => {
+test('S15/S16: depoda dönem boyuta bağlı; kadro doluluğu ölçüsü veriden bağımsız hesapla tutar', () => {
   const tn = SENARYOLAR.depo.tanim;
-  assert.deepEqual([tn.boyut.kucuk, tn.boyut.orta, tn.boyut.buyuk], [40000, 250000, 900000], 'satır sayıları değişmedi');
+  // karar 1 (14 Ara): Küçük 40.000 → 80.000; Orta ve Büyük değişmedi
+  assert.deepEqual([tn.boyut.kucuk, tn.boyut.orta, tn.boyut.buyuk], [80000, 250000, 900000]);
   assert.equal(anaSinir('depo'), 1000000, 'tarayıcı sınırı değişmedi');
   const ay = t => { const [a, b] = [t.bas, t.bit].map(gunNo); return Math.round((b - a + 1) / 30.4); };
   assert.equal(ay(tarifDuzelt({ senaryo: 'depo', boyut: 'kucuk' })), 1);
@@ -321,8 +322,12 @@ test('S15/S16: depoda dönem boyuta bağlı, satır sayıları aynı; kadro dolu
   const toplayiciVardiya = T.personel_vardiya.satirlar.filter(v => rol.get(v[4]) === 'Toplayıcı').length;
   const tamam = T.toplama_gorevi.satirlar.filter(g => g[10] !== 'IPTAL').length;
   const h = r.hedefler.find(x => x.ad.tr.startsWith('Kadro doluluğu'));
-  assert.ok(h && h.tur === 'bilgi', 'Doğrulama\'da kadro doluluğu var');
-  assert.ok(Math.abs(h.gercek - tamam / (toplayiciVardiya * 7.5)) < 1e-9, `${h.gercek} ≠ ${tamam / (toplayiciVardiya * 7.5)}`);
+  assert.ok(h && h.tur === 'oran' && h.hedef != null, 'Doğrulama\'da kadro doluluğu hedefli');
+  // tam dolu toplayıcı = ayardaki verim × yapılan satırların vardiya karmasıyla ağırlıklı vardiya çarpanı × %85
+  const carpan = { Sabah: 1, 'Akşam': 0.97, Gece: 0.9 }, tg = T.toplama_gorevi.satirlar.filter(g => g[10] !== 'IPTAL');
+  const tamDolu = 85 * tg.reduce((a, g) => a + carpan[g[2]], 0) / tg.length * 0.85;
+  const beklenen = tamam / (toplayiciVardiya * 7.5) / tamDolu;
+  assert.ok(Math.abs(h.gercek - beklenen) < 1e-9, `${h.gercek} ≠ ${beklenen}`);
   assert.match(h.not.tr, /doluluk %\d+/);
   // eski varsayılanda (22 ay) toplayıcı-vardiya başına 4-5 satır düşüyordu; şimdi en az ~80
   assert.ok(tamam / toplayiciVardiya > 80, `toplayıcı-vardiya başına ${(tamam / toplayiciVardiya).toFixed(1)} satır`);

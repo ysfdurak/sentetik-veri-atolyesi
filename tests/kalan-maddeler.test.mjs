@@ -138,3 +138,88 @@ test('S41: İngilizce pakette dosya adları İngilizce, Türkçe pakette değiş
     for (const y of [`sentetik-${senaryo}-3/tarif.json`, `sentetik-${senaryo}-3/temiz/${senaryo}.xlsx`, `sentetik-${senaryo}-3/kirli/sql/${senaryo}_tsql_ham.sql`, `sentetik-${senaryo}-3/kirli/hata_anahtari.csv`]) assert.ok(tr.includes(y), y);
   }
 });
+
+// --- Karar 1 (14 Aralık 2026): vardiya hacme bağlı, Küçük 2× ---
+// Beklenenler üreticiden bağımsız: eşik, verim ve vardiya payları burada sabit yazılır; hacim üretilen veriden sayılır.
+const KURAL = { esik: 0.38, verim: 85, netSaat: 7.5, pay: { Sabah: 0.45, 'Akşam': 0.35, Gece: 0.2 }, carpan: { Sabah: 1, 'Akşam': 0.97, Gece: 0.9 } };
+const vardiyaSorgu = `SELECT d.depo_kodu, t.vardiya, COUNT(*) satir, ROUND(COUNT(*) / SUM((julianday(t.bitis_zamani) - julianday(t.baslangic_zamani)) * 24), 1) verim, MAX(h.saatlik_hedef) hedef
+  FROM toplama_gorevi t JOIN depo d ON d.depo_kodu = t.depo_kodu JOIN verim_hedefi h ON h.depo_kodu = t.depo_kodu AND h.vardiya = t.vardiya
+  WHERE t.durum = 'TAMAMLANDI' AND d.aktif = 1 GROUP BY 1, 2 ORDER BY 1, 2`;
+function depoOlc(r) {
+  const T = Object.fromEntries(r.tablolar.map(t => [t.ad, t]));
+  const gunSay = gunNo(r.tarif.bit) - gunNo(r.tarif.bas) + 1;
+  const acik = {}, hacim = {};
+  for (const g of T.toplama_gorevi.satirlar) { (acik[g[1]] ||= new Set()).add(g[2]); hacim[g[1]] = (hacim[g[1]] || 0) + 1 / gunSay; }
+  const rol = new Map(T.personel.satirlar.map(p => [p[0], p[6]]));
+  const cagri = T.personel_vardiya.satirlar.filter(v => rol.get(v[4]) === 'Toplayıcı').length;
+  const tg = T.toplama_gorevi.satirlar.filter(g => g[10] !== 'IPTAL');
+  const tamDolu = KURAL.verim * tg.reduce((a, g) => a + KURAL.carpan[g[2]], 0) / tg.length * 0.85;
+  return { T, acik, hacim, doluluk: tg.length / (cagri * KURAL.netSaat) / tamDolu };
+}
+
+test('Karar 1: Küçük 80.000 satır; vardiya açma kuralı veride tutar; Tuzla ve Gebze iki, küçük depolar tek vardiya', () => {
+  const sinir = KURAL.esik * KURAL.verim * KURAL.netSaat;
+  for (const [tohum, mevsim] of [[2026, 1], [1, 1], [7, 0], [31337, 1.5]]) {
+    const r = uret({ senaryo: 'depo', boyut: 'kucuk', tohum, mevsim, kirlilik: { duzey: 'yok' } });
+    assert.ok(Math.abs(r.tablolar.find(t => t.ad === 'toplama_gorevi').satirlar.length - 80000) < 80000 * 0.05);
+    const { T, acik, hacim } = depoOlc(r);
+    const ad = Object.fromEntries(Object.entries(acik).map(([k, v]) => [k, [...v].sort()]));
+    assert.deepEqual(ad, { TZL: ['Akşam', 'Sabah'], GBZ: ['Akşam', 'Sabah'], SNC: ['Sabah'], KML: ['Sabah'] }, `tohum ${tohum}`);
+    for (const [d, S] of Object.entries(acik)) {
+      assert.ok(S.has('Sabah'), `${d}: sabah her zaman açık`);
+      const top = [...S].reduce((a, v) => a + KURAL.pay[v], 0);
+      // açık vardiyanın hacmi eşiğin üstünde; açılmayan vardiya eklenseydi hacmi eşiğin altında kalırdı
+      for (const v of S) if (v !== 'Sabah') assert.ok(hacim[d] * KURAL.pay[v] / top >= sinir, `${d} ${v} açık ama hacmi ${(hacim[d] * KURAL.pay[v] / top).toFixed(0)} < ${sinir}`);
+      for (const v of Object.keys(KURAL.pay)) if (!S.has(v)) assert.ok(hacim[d] * KURAL.pay[v] / (top + KURAL.pay[v]) < sinir, `${d} ${v} açılmalıydı`);
+    }
+    // açılmayan vardiyanın hedefi, kadrosu ve vardiya ataması yok
+    const anahtar = new Set(Object.entries(acik).flatMap(([d, S]) => [...S].map(v => d + '|' + v)));
+    assert.deepEqual(T.verim_hedefi.satirlar.map(h => h[1] + '|' + h[2]).sort(), [...anahtar].sort());
+    for (const p of T.personel.satirlar) if (p[4] !== 'HDK') assert.ok(anahtar.has(p[4] + '|' + p[5]), `personel ${p[0]} ${p[4]} ${p[5]}`);
+    for (const v of T.personel_vardiya.satirlar) assert.ok(anahtar.has(v[2] + '|' + v[3]));
+    assert.deepEqual(r.kontrol.filter(k => k.ihlal).map(k => k.ad.tr), []);
+  }
+});
+
+test('Karar 1: kadro doluluğu Küçük\'te %60-70; her boyutta hedef aralığında (%55-85), varsayılanda sapma uyarısı yok', () => {
+  const kucuk = [];
+  for (const tohum of [2026, 1, 2, 3, 7, 42]) {
+    const r = uret({ senaryo: 'depo', boyut: 'kucuk', tohum, kirlilik: { duzey: 'yok' } });
+    const { doluluk } = depoOlc(r);
+    const h = r.hedefler.find(x => x.ad.tr === 'Kadro doluluğu');
+    assert.ok(Math.abs(h.gercek - doluluk) < 1e-9, 'Doğrulama satırı bağımsız hesapla aynı');
+    assert.ok(Math.abs(h.hedef * (1 - h.tol) - 0.55) < 1e-9 && Math.abs(h.hedef * (1 + h.tol) - 0.85) < 1e-9, 'hedef aralığı %55-85');
+    assert.ok(doluluk >= 0.55 && doluluk <= 0.85, `tohum ${tohum}: %${(doluluk * 100).toFixed(1)}`);
+    kucuk.push(doluluk);
+    if (tohum === 2026) {
+      assert.ok(doluluk >= 0.6 && doluluk <= 0.7, `varsayılan Küçük: %${(doluluk * 100).toFixed(1)}`);
+      for (const x of r.hedefler) if (x.hedef != null) assert.ok(Math.abs(x.gercek - x.hedef) <= Math.abs(x.hedef) * x.tol, `${x.ad.tr}: ${x.gercek} / ${x.hedef}`);
+    }
+  }
+  const ort = kucuk.reduce((a, b) => a + b) / kucuk.length;
+  assert.ok(ort >= 0.6 && ort <= 0.7, `Küçük ortalama %${(ort * 100).toFixed(1)}`);
+  for (const boyut of ['orta', 'buyuk']) {
+    const r = uret({ senaryo: 'depo', boyut, kirlilik: { duzey: 'yok' } });
+    const { doluluk, acik } = depoOlc(r);
+    assert.ok(doluluk >= 0.55 && doluluk <= 0.85, `${boyut}: %${(doluluk * 100).toFixed(1)}`);
+    for (const x of r.hedefler) if (x.hedef != null) assert.ok(Math.abs(x.gercek - x.hedef) <= Math.abs(x.hedef) * x.tol, `${boyut} ${x.ad.tr}: ${x.gercek} / ${x.hedef}`);
+    if (boyut === 'buyuk') assert.equal(acik.TZL.size, 3, 'Büyük\'te Tuzla üç vardiya (gece karşılaştırması yapılabilir)');
+  }
+});
+
+test('Karar 1: paketteki SQLite betiğinde Sorgu Haritası örneği 4 aktif depo, vardiya karşılaştırması Tuzla/Gebze\'de iki vardiya', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const r = uret({ senaryo: 'depo', boyut: 'kucuk', kirlilik: { duzey: 'yok' } });
+  const fl = await dosyalar(r, { bicimler: ['sql'], diyalektler: ['sqlite'] }, JSZip);
+  const f = fl.find(x => /temiz\/sql\/depo_sqlite\.sql$/.test(x.yol));
+  assert.ok(f, fl.map(x => x.yol).join(', '));
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys = ON'); db.exec(typeof f.icerik === 'string' ? f.icerik : new TextDecoder().decode(f.icerik));
+  const ornek = db.prepare(`WITH toplama AS (SELECT t.depo_kodu, t.vardiya, date(t.bitis_zamani) gun, COUNT(*) satir, SUM((julianday(t.bitis_zamani) - julianday(t.baslangic_zamani)) * 24) saat
+      FROM toplama_gorevi t WHERE strftime('%Y', t.bitis_zamani) = '2026' AND t.durum = 'TAMAMLANDI' GROUP BY 1, 2, 3)
+    SELECT d.depo_adi, AVG(tp.satir / tp.saat) verim, MAX(h.saatlik_hedef) hedef FROM toplama tp JOIN depo d ON d.depo_kodu = tp.depo_kodu
+    JOIN verim_hedefi h ON h.depo_kodu = tp.depo_kodu AND h.vardiya = tp.vardiya WHERE d.aktif = 1 GROUP BY 1`).all();
+  assert.equal(ornek.length, 4, 'dört aktif depo');
+  const v = db.prepare(vardiyaSorgu).all(), say = {};
+  for (const x of v) { say[x.depo_kodu] = (say[x.depo_kodu] || 0) + 1; assert.ok(x.verim > 0.8 * x.hedef && x.verim < 1.2 * x.hedef, `${x.depo_kodu} ${x.vardiya}: ${x.verim} / ${x.hedef}`); }
+  assert.deepEqual(say, { GBZ: 2, KML: 1, SNC: 1, TZL: 2 });
+});

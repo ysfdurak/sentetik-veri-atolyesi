@@ -14,10 +14,11 @@ export const tanim = {
   ad: { tr: 'Depo operasyonu', en: 'Warehouse operations' },
   ozet: { tr: 'Depo, personel, vardiya, toplama görevi, toplama hatası ve verim hedefi', en: 'Warehouses, staff, shifts, pick tasks, pick errors and productivity targets' },
   ana: { tablo: 'toplama_gorevi', tr: 'toplama satırı', en: 'pick lines' },
-  boyut: { kucuk: 40000, orta: 250000, buyuk: 900000 },
+  boyut: { kucuk: 80000, orta: 250000, buyuk: 900000 },
   satirOrani: 1.2, // toplama satırı başına ortalama toplam satır (vardiya ataması dahil)
-  // Dönem boyuta bağlıdır (S15/S16): satır sayısı aynı kalırken günlük hacim gerçekçi olur (günde ~1.300-5.000 satır)
-  // ve kadro hacimden çıkar. 22 ayda 40.000 satır toplayıcı başına günde 4-5 satır demekti.
+  // Dönem boyuta bağlıdır (S15/S16): günlük hacim gerçekçi olur (günde ~2.600-5.000 satır) ve kadro hacimden çıkar.
+  // 22 ayda 40.000 satır toplayıcı başına günde 4-5 satır demekti. Karar 1 (14 Ara): Küçük 40.000 → 80.000 (1 ay kalır);
+  // Küçük'ün günlük hacmi yine Orta'nınkinin altında (~2.580 / ~2.720).
   donem: ['2026-10-01', '2026-10-31'],
   donemBoyut: { kucuk: ['2026-10-01', '2026-10-31'], orta: ['2026-08-01', '2026-10-31'], buyuk: ['2026-05-01', '2026-10-31'] },
   enKisa: { gun: 7 },
@@ -38,9 +39,10 @@ export const tanim = {
     tr: [
       'Günlük toplama hacmi bir gün önceki e-ticaret talebini izler; pazar günü hacim yarıya, bayramın ilk günü üçte birine düşer.',
       'Vardiya payları: sabah %45, akşam %35, gece %20. Gece vardiyasında hız %10 düşüktür.',
+      'Vardiya hacme göre açılır: sabah her zaman açıktır. Bir depo-vardiyaya düşen ortalama günlük hacim bir toplayıcının vardiyalık kapasitesinin (saatlik verim × 7,5 net saat) %38\'inin altındaysa o vardiya açılmaz; hacmi aynı deponun açık vardiyalarına payları oranında kayar ve hesap yeniden yapılır (önce en düşük hacimli vardiya kapanır). Açılmayan vardiyanın verim hedefi, kadrosu ve personel_vardiya kaydı yoktur. Varsayılan verimle Küçük ve Orta\'da Tuzla (TZL) ve Gebze (GBZ) iki vardiya (sabah, akşam), Sincan (SNC) ve Kemalpaşa (KML) yalnız sabah; Büyük\'te Tuzla üç, diğerleri iki vardiya çalışır.',
       'Her toplayıcının bir hız çarpanı vardır (log-normal, ortanca 1). Yeni başlayan ilk 20 iş gününde %70 hızla başlar ve doğrusal olarak alışır.',
       'Bir siparişin satırları aynı toplayıcıya düşer ve arka arkaya toplanır; boş zaman siparişlerin arasına girer.',
-      'Dönem boyuta bağlıdır: Küçük 1 ay, Orta 3 ay, Büyük 6 ay (günde ~1.300-5.000 satır). Kadro, en yoğun günün hacminden hesaplanır; Doğrulama\'daki "Kadro doluluğu" toplayıcı başına saatte kaç satır yapıldığını gösterir.',
+      'Dönem boyuta bağlıdır: Küçük 1 ay, Orta 3 ay, Büyük 6 ay (günde ~2.600-5.000 satır). Kadro, açık vardiyalar için en yoğun günün hacminden hesaplanır; her gün yalnız hacme yetecek kadar toplayıcı vardiyaya çağrılır. Doğrulama\'daki "Kadro doluluğu" çağrılan toplayıcıların tam dolu bir toplayıcıya (hedefin %85\'i) göre ne kadar çalıştığını gösterir; hedef aralığı %55-85.',
       'Görev süresi: 3600 / (saatlik verim × kişi çarpanı) saniye ortancalı log-normal; fazladan her adet için 4 saniye eklenir.',
       'Toplama hatası olasılığı yeni başlayanlarda 2,5 kat, gece vardiyasında 1,3 kattır. Hataların %80\'i paketleme kontrolünde, %20\'si müşteri şikâyetiyle bulunur.',
       'Personel devir oranı kadar kişi yıl içinde ayrılır ve yerine yenisi alınır; bu yüzden veride her zaman öğrenme dönemindeki kişiler vardır.'
@@ -48,9 +50,10 @@ export const tanim = {
     en: [
       'Daily pick volume follows the previous day\'s e-commerce demand; it halves on Sundays and drops to a third on the first day of religious holidays.',
       'Shift shares: morning 45%, evening 35%, night 20%. The night shift is 10% slower.',
+      'Shifts open by volume: the morning shift is always open. If the average daily volume of a warehouse shift is below 38% of one picker\'s shift capacity (hourly rate × 7.5 net hours), that shift does not open; its volume moves to the open shifts of the same warehouse in proportion to their shares and the check is repeated (the lowest-volume shift closes first). A shift that does not open has no productivity target, no staff and no shift assignments. With the default rate, TZL and GBZ run two shifts (morning, evening) in Small and Medium, SNC and KML only the morning; in Large, TZL runs three shifts and the others two.',
       'Each picker has a speed multiplier (log-normal, median 1). A new starter begins at 70% speed for the first 20 working days and catches up linearly.',
       'All lines of an order go to the same picker and are picked back to back; idle time falls between orders.',
-      'The period depends on the size: Small 1 month, Medium 3 months, Large 6 months (about 1,300-5,000 lines a day). Staffing is sized from the busiest day; "Staff utilisation" under Validation shows how many lines each picker does per hour.',
+      'The period depends on the size: Small 1 month, Medium 3 months, Large 6 months (about 2,600-5,000 lines a day). Staffing for the open shifts is sized from the busiest day; each day only as many pickers as the volume needs are called in. "Staff utilisation" under Validation shows how busy the called pickers are compared with a fully loaded picker (85% of target); the target range is 55-85%.',
       'Task time: log-normal with median 3600 / (hourly rate × picker multiplier) seconds; 4 seconds are added for each extra unit.',
       'The probability of a pick error is 2.5 times higher for new starters and 1.3 times higher on the night shift. 80% of errors are found at the packing check, 20% through a customer complaint.',
       'As many staff as the turnover rate leave during the year and are replaced, so the data always contains people in their learning period.'
@@ -69,6 +72,28 @@ const adetCek = r => r.chance(ADET_TEK) ? 1 : Math.min(ADET_MAX, 1 + r.geometric
 // Fazla adet süresinin beklenen değeri (sn): satır başına ortalama (adet − 1) × 4 sn. Görev süresinin ortancası bununla kalibre edilir.
 const ADET_EK_SN = (() => { let e = 0, kalan = 1; for (let k = 1; k < ADET_MAX - 1; k++) { const p = kalan * ADET_P; e += p * k; kalan -= p; } e += kalan * (ADET_MAX - 1); return (1 - ADET_TEK) * e * 4; })();
 
+// Vardiya açma kuralı (karar 1, 14 Ara). Bir toplayıcının vardiyalık kapasitesi = saatlik verim × 7,5 net saat.
+// Bir depo-vardiyaya düşen ortalama günlük hacim bunun VARDIYA_ESIK katının altındaysa vardiya açılmaz.
+export const VARDIYA_ESIK = 0.38, NET_SAAT = 7.5;
+// Doğrulama'daki kadro doluluğu hedefi: %70 ± göreli %21,4 → %55-85
+export const DOLULUK = { hedef: 0.7, tol: 0.15 / 0.7 };
+// depolar: dönemde açık depolar; ortGunluk: dönemin ortalama günlük toplama satırı. Dönüş: { depoKodu: [sabah, akşam, gece] }
+// payları (toplamı 1; kapalı vardiya 0). Sabah her zaman açık; en düşük hacimli vardiya kapanır, hacmi kalanlara kayar.
+export function vardiyaPlani(depolar, ortGunluk, verim, esik = VARDIYA_ESIK) {
+  const W = depolar.reduce((a, d) => a + (d.pay || 0.17), 0), sinir = esik * verim * NET_SAAT, plan = {};
+  for (const d of depolar) {
+    const hacim = ortGunluk * (d.pay || 0.17) / W, acik = [0, 1, 2];
+    const paylar = () => { const t = acik.reduce((a, i) => a + VAR_PAY[i], 0); return [0, 1, 2].map(i => acik.includes(i) ? VAR_PAY[i] / t : 0); };
+    for (;;) {
+      const p = paylar(), zayif = acik.filter(i => i > 0 && hacim * p[i] < sinir).sort((a, b) => p[a] - p[b])[0];
+      if (zayif === undefined) break;
+      acik.splice(acik.indexOf(zayif), 1);
+    }
+    plan[d.kod] = paylar();
+  }
+  return plan;
+}
+
 function uret(ctx) {
   const { rng, bas, bit, N, ayar, mevsim, ilerleme } = ctx;
   const T = Object.fromEntries(tanim.tablolar().map(t => [t.ad, t]));
@@ -76,18 +101,25 @@ function uret(ctx) {
   // depolar
   for (const d of DEPOLAR) T.depo.satirlar.push([d.kod, d.ad, d.il, d.alan, d.acilis, d.aktif]);
   const acik = (d, g) => g >= gun(d.acilis) && (!d.kapanis || g <= gun(d.kapanis));
-  // hedefler (depo × vardiya); gece biraz düşük, yeni depolar biraz yüksek (yeni raf düzeni)
-  let hid = 0; const hedef = {};
-  // kapanmış depoya (HDK) dönem başından geçerli hedef yazılmaz
-  for (const d of DEPOLAR.filter(x => !x.kapanis || gun(x.kapanis) >= bas)) VARDIYALAR.forEach((v, vi) => {
-    const h = Math.round(ayar.verim * [1.0, 0.97, 0.9][vi] * (d.kod === 'KML' || d.kod === 'GBZ' ? 1.05 : 1) / 5) * 5;
-    hedef[d.kod + v.kod] = h; T.verim_hedefi.satirlar.push([++hid, d.kod, v.kod, h, iso(bas)]);
-  });
   // günlük hacim: bir gün önceki talebe göre; pazar yarı, bayramın 1. günü üçte bir
   const gunluk = gunlereDagit(r.gun, bas, bit, N, g => {
     const b = gunBilgisi(g); let f = talep(g - 1, mevsim);
     if (b.hg === 6) f *= 0.5; if (b.bayram) f *= 0.5; if (b.resmi) f *= 0.7;
     return f;
+  });
+  // vardiya planı (karar 1, 14 Ara): vardiya hacme göre açılır. Dönemde açık depolar arasında ortalama günlük hacim
+  // depo payına bölünür; sabah her zaman açık. Akşam ve gece açık vardiyaların payıyla (VAR_PAY) paylaştırılır; günlük
+  // hacmi bir toplayıcının vardiyalık kapasitesinin (verim × 7,5 net saat) VARDIYA_ESIK katının altında kalan vardiya
+  // kapanır, hacmi aynı deponun açık vardiyalarına kayar ve hesap yeniden yapılır (önce en zayıf vardiya kapanır).
+  const donemAcik = DEPOLAR.filter(d => gun(d.acilis) <= bit && (!d.kapanis || gun(d.kapanis) >= bas));
+  const plan = vardiyaPlani(donemAcik, gunluk.reduce((a, x) => a + x, 0) / gunluk.length, ayar.verim);
+  // hedefler (depo × açık vardiya); gece biraz düşük, yeni depolar biraz yüksek (yeni raf düzeni).
+  // Kapanmış depoya (HDK) ve açılmayan vardiyaya hedef yazılmaz.
+  let hid = 0; const hedef = {};
+  for (const d of DEPOLAR.filter(x => plan[x.kod])) VARDIYALAR.forEach((v, vi) => {
+    if (!plan[d.kod][vi]) return;
+    const h = Math.round(ayar.verim * [1.0, 0.97, 0.9][vi] * (d.kod === 'KML' || d.kod === 'GBZ' ? 1.05 : 1) / 5) * 5;
+    hedef[d.kod + v.kod] = h; T.verim_hedefi.satirlar.push([++hid, d.kod, v.kod, h, iso(bas)]);
   });
   // personel havuzları: depo × vardiya; ihtiyaç = günlük satır / (verim × 7 saat × 0,85 doluluk)
   const per = T.personel.satirlar; let pid = 0;
@@ -102,9 +134,13 @@ function uret(ctx) {
     return o;
   };
   const maxGunluk = Math.max(...gunluk);
+  // kadro hacimden çıkar: dönemde açık depoda yalnız açık vardiyalara toplayıcı ve amir alınır. Dönemden önce kapanmış
+  // depo (HDK) eski kadrosunu üç vardiyayla taşır (kapanışta ayrılmış personel; "kapalı depoyu filtrele" alıştırması).
   for (const d of DEPOLAR) VARDIYALAR.forEach((v, vi) => {
     const pay = d.pay || (DEPOLAR.find(x => x.kod === 'TZL').pay * 0.4);
-    const ihtiyac = Math.max(1, Math.ceil(maxGunluk * pay * VAR_PAY[vi] / kapasite * 1.4));
+    const vPay = plan[d.kod] ? plan[d.kod][vi] : VAR_PAY[vi];
+    if (!vPay) return;
+    const ihtiyac = Math.max(1, Math.ceil(maxGunluk * pay * vPay / kapasite * 1.4));
     const list = []; const ilk = Math.max(gun(d.acilis), bas - 2000);
     for (let i = 0; i < ihtiyac + 1; i++) list.push(yeniPersonel(d, v, Math.min(bas - 1, ilk + r.per.int(0, Math.max(1, bas - 1 - ilk)))));
     havuz[d.kod + v.kod] = { list, amir: yeniPersonel(d, v, Math.min(bas - 1, ilk), 'Vardiya amiri') };
@@ -118,10 +154,11 @@ function uret(ctx) {
     const aciklar = DEPOLAR.filter(d => acik(d, g) && d.pay > 0 || (d.kod === 'HDK' && acik(d, g)));
     const toplamPay = aciklar.reduce((a, d) => a + (d.pay || 0.17), 0);
     for (const d of aciklar) VARDIYALAR.forEach((v, vi) => {
+      if (!plan[d.kod][vi]) return; // açılmayan vardiya: kadrosu yok, hacmi açık vardiyalarda
       const H = havuz[d.kod + v.kod];
       // devir: ayrılan yerine yeni alım (ayrılış bugün, yeni kişi birkaç gün sonra başlar)
       for (const p of H.list) if (!p.cikis && r.per.chance(devirGunluk)) { p.cikis = g; per[p.id - 1][8] = iso(g); const yeni = yeniPersonel(d, v, g + r.per.int(3, 15)); H.list.push(yeni); }
-      let n = Math.round(gunluk[di] * (d.pay || 0.17) / toplamPay * VAR_PAY[vi]);
+      let n = Math.round(gunluk[di] * (d.pay || 0.17) / toplamPay * plan[d.kod][vi]);
       if (!n) return;
       const calisan = H.list.filter(p => !p.cikis || p.cikis > g).filter(p => p.giris <= g);
       if (!calisan.length) return;
@@ -178,17 +215,22 @@ function uret(ctx) {
     if (ilerleme && di % 30 === 0) ilerleme(di / gunluk.length);
   }
   // kapanan depo personeli kapanış günü ayrılır
-  for (const d of DEPOLAR.filter(x => x.kapanis)) VARDIYALAR.forEach(v => { const H = havuz[d.kod + v.kod]; for (const p of [...H.list, H.amir]) if (!p.cikis && gun(d.kapanis) <= bit) { p.cikis = gun(d.kapanis); per[p.id - 1][8] = d.kapanis; } });
+  for (const d of DEPOLAR.filter(x => x.kapanis)) VARDIYALAR.forEach(v => { const H = havuz[d.kod + v.kod]; if (H) for (const p of [...H.list, H.amir]) if (!p.cikis && gun(d.kapanis) <= bit) { p.cikis = gun(d.kapanis); per[p.id - 1][8] = d.kapanis; } });
   const tamam = gor.filter(x => x[10] !== 'IPTAL');
-  // kadro doluluğu (S16): saatlik toplama yalnız görev süresine baktığı için kadro dolmasa da "tutuyor" diyordu
-  const agirlikliVerim = ayar.verim * (VAR_PAY[0] + VAR_PAY[1] * VARDIYALAR[1].verim + VAR_PAY[2] * VARDIYALAR[2].verim);
-  const doluluk = tamam.length / Math.max(1, topSaat), tamDolu = agirlikliVerim * 0.85;
+  // vardiya karması: vardiya açma kuralı payları değiştirdiği için hedef sabit paylarla (VAR_PAY) değil, yapılan satırların
+  // vardiyalara gerçek dağılımıyla ağırlıklandırılır
+  const vSay = [0, 0, 0]; for (const x of tamam) vSay[VARDIYALAR.findIndex(v => v.kod === x[2])]++;
+  const agirlikliVerim = ayar.verim * vSay.reduce((a, n, i) => a + n * VARDIYALAR[i].verim, 0) / Math.max(1, tamam.length);
+  // kadro doluluğu (S16, karar 1): yapılan satır / toplayıcı-saat, tam dolu toplayıcıya (hedefin %85'i) oranla
+  const satirSaat = tamam.length / Math.max(1, topSaat), tamDolu = agirlikliVerim * 0.85, doluluk = satirSaat / tamDolu;
+  const yuzdeYaz = (x, dil) => dil === 'en' ? `${Math.round(x * 100)}%` : `%${Math.round(x * 100)}`;
+  const acikVardiya = Object.entries(plan).filter(([, p]) => p.some(Boolean)).map(([k, p]) => `${k} ${p.filter(Boolean).length}`).join(', ');
   const hedefler = [
     { ad: { tr: 'Toplama satırı sayısı', en: 'Pick lines' }, hedef: N, gercek: gor.length, tur: 'sayi', tol: 0.05 },
-    { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(agirlikliVerim * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[9].replace(' ', 'T') + 'Z') - Date.parse(x[8].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin vardiya paylarıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz daha aşağı çeker', en: 'Target is the setting weighted by shift shares; staff in their learning period pull the average slightly lower' } },
-    { ad: { tr: 'Kadro doluluğu (satır / toplayıcı-saat)', en: 'Staff utilisation (lines per picker-hour)' }, hedef: null, gercek: doluluk, tur: 'bilgi', not: {
-      tr: `Vardiyaya çağrılan toplayıcıların net 7,5 saati üzerinden. Tam dolu bir toplayıcı ≈ ${tamDolu.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat (hedefin %85'i); bu veride doluluk %${Math.round(doluluk / tamDolu * 100)}. Her depo ve vardiyada en az bir toplayıcı çalıştığı için hacim küçüldükçe doluluk düşer.`,
-      en: `Over the net 7.5 hours of each picker called to a shift. A fully loaded picker ≈ ${tamDolu.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines/hour (85% of target); utilisation in this data is ${Math.round(doluluk / tamDolu * 100)}%. Every warehouse and shift has at least one picker, so utilisation falls as volume shrinks.`
+    { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(agirlikliVerim * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[9].replace(' ', 'T') + 'Z') - Date.parse(x[8].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin yapılan satırların vardiya karmasıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz daha aşağı çeker', en: 'Target is the setting weighted by the shift mix of picked lines; staff in their learning period pull the average slightly lower' } },
+    { ad: { tr: 'Kadro doluluğu', en: 'Staff utilisation' }, hedef: DOLULUK.hedef, gercek: doluluk, tur: 'oran', tol: DOLULUK.tol, not: {
+      tr: `Hedef aralığı ${yuzdeYaz(DOLULUK.hedef * (1 - DOLULUK.tol), 'tr')}–${Math.round(DOLULUK.hedef * (1 + DOLULUK.tol) * 100)}. Vardiyaya çağrılan toplayıcıların net 7,5 saatinde ${satirSaat.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat; tam dolu bir toplayıcı ≈ ${tamDolu.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat (hedefin %85'i), yani doluluk ${yuzdeYaz(doluluk, 'tr')}. Vardiya hacme göre açılır (sabah her zaman; günlük hacmi bir toplayıcının vardiyalık kapasitesinin ${yuzdeYaz(VARDIYA_ESIK, 'tr')}'inin altındaki vardiya açılmaz). Açık vardiya sayısı: ${acikVardiya}.${doluluk < DOLULUK.hedef * (1 - DOLULUK.tol) ? ' Hacim bu boyutta ve dönemde bir toplayıcıyı doldurmaya yetmiyor (açık her vardiyada en az bir toplayıcı çalışır).' : ''}`,
+      en: `Target range ${yuzdeYaz(DOLULUK.hedef * (1 - DOLULUK.tol), 'en').replace('%', '')}–${yuzdeYaz(DOLULUK.hedef * (1 + DOLULUK.tol), 'en')}. Pickers called to a shift did ${satirSaat.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines per net hour (7.5 h); a fully loaded picker ≈ ${tamDolu.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines/hour (85% of target), so utilisation is ${yuzdeYaz(doluluk, 'en')}. Shifts open by volume (morning always; a shift whose daily volume is below ${yuzdeYaz(VARDIYA_ESIK, 'en')} of one picker's shift capacity does not open). Open shifts: ${acikVardiya}.${doluluk < DOLULUK.hedef * (1 - DOLULUK.tol) ? ' At this size and period the volume is too small to keep one picker busy (every open shift has at least one picker).' : ''}`
     } },
     { ad: { tr: 'Toplama hata oranı', en: 'Pick error rate' }, hedef: ayar.hata / 1000, gercek: hat.length / Math.max(1, tamam.length), tur: 'binde', tol: 0.35, not: { tr: 'Yeni başlayan ve gece çarpanları oranı hedefin üstüne çıkarır', en: 'New-starter and night multipliers push the rate above target' } }
   ];

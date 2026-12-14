@@ -47,7 +47,7 @@ Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`o
 ## Örnek sorular
 
 - "Hangi senaryolar var, depo senaryosunda neleri ayarlayabilirim?"
-- "Gece vardiyasında verim düşük olan 2026 depo verisini önizle, toplama_gorevi'nden 5 satır göster."
+- "Büyük boyutta 2026 depo verisini önizle (Tuzla'da gece vardiyası açık), toplama_gorevi'nden 5 satır göster."
 - "Veri klasörüne İK seti üret: 500 çalışan, işten ayrılma %25, kirli sürüm ağır, PostgreSQL ve Excel."
 - "Bu setin veri sözlüğünü İngilizce ver."
 

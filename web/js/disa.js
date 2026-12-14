@@ -141,9 +141,10 @@ export function adCevir(tablolar, dil) {
     const c = t.sutunlar.find(x => x.ad === sutun); return c ? ad(c, dil) : sutun;
   };
 }
-export function anahtarCsv(kirli, opt = {}) {
-  const dil = opt.dil === 'en' ? 'en' : 'tr', n = adCevir(kirli.tablolar, dil);
-  const t = { sutunlar: ANAHTAR_SUTUN[dil].map(x => ({ ad: x, tur: 'text' })), satirlar: kirli.anahtar.map(a => [a.satir, n(a.tablo), a.pk, a.sutun ? n(a.tablo, a.sutun) : '', turAdi(a.tur, dil), a.temiz, a.kirli, a.nk ? notYaz(a.nk, dil, n) : a.not]) };
-  return csv(t, opt);
+// Anahtar tablo olarak (CSV ve Excel'in "hata_anahtari" sayfası aynı satırları yazar)
+export function anahtarTablo(kirli, dil = 'tr') {
+  dil = dil === 'en' ? 'en' : 'tr'; const n = adCevir(kirli.tablolar, dil), ad = dil === 'en' ? 'error_key' : 'hata_anahtari';
+  return { ad, en: ad, sutunlar: ANAHTAR_SUTUN[dil].map((x, i) => ({ ad: x, tur: i === 0 ? 'int' : 'text' })), satirlar: kirli.anahtar.map(a => [a.satir, n(a.tablo), a.pk, a.sutun ? n(a.tablo, a.sutun) : '', turAdi(a.tur, dil), a.temiz, a.kirli, a.nk ? notYaz(a.nk, dil, n) : a.not]) };
 }
+export function anahtarCsv(kirli, opt = {}) { return csv(anahtarTablo(kirli, opt.dil), opt); }
 export { TURLER };

@@ -44,6 +44,7 @@ function sorunYaz(p) {
   if (p.kod === 'ayar') return `ayar.${p.ayar}: ${p.min}–${p.max}`;
   if (p.kod === 'boyutMax') return `boyut ≤ ${p.max}`;
   if (p.kod === 'boyutMin') return 'boyut ≥ 10';
+  if (p.kod === 'donemKisa') return `dönem çok kısa / period too short: ${p.enKisa.ay ? p.enKisa.ay + ' ay / month(s)' : p.enKisa.gun + ' gün / days'} en az / at least; bit ≥ ${p.enAz}`;
   return p.alan ? `${p.kod} (${p.alan})` : p.kod;
 }
 const fmt = (h, v) => v == null ? '—' : h.tur === 'oran' ? (v * 100).toFixed(2) + '%' : (+v).toFixed(h.tur === 'sayi' && Number.isInteger(v) ? 0 : 2);
@@ -54,6 +55,7 @@ function uretGuvenli(a) {
   catch (e) {
     if (e.code === 'donemYil') throw new Error('Bayram tarihleri yalnız 2020-2027 için tanımlı / holiday dates only for 2020-2027.');
     if (e.code === 'donem') throw new Error('Başlangıç bitişten sonra / start after end.');
+    if (e.code === 'donemKisa') throw new Error('Dönem bu senaryo için çok kısa / period too short for this scenario.');
     if (e.code === 'tooLarge') throw new Error(`Çok büyük (en çok ${SINIR.mcp} satır) / too large.`);
     throw e;
   }
@@ -84,7 +86,8 @@ server.registerTool('senaryolari_listele', {
   const lang = a.dil || 'tr'; const o = [];
   for (const { tanim: x } of Object.values(SENARYOLAR)) {
     o.push(`## ${x.id}: ${x.ad[lang]}`, x.ozet[lang], `- ${lang === 'en' ? 'Tables' : 'Tablolar'}: ${x.tablolar().map(t => lang === 'en' ? t.en : t.ad).join(', ')}`,
-      `- ${lang === 'en' ? 'Size' : 'Boyut'} (${x.ana[lang]}): kucuk ${x.boyut.kucuk}, orta ${x.boyut.orta}, buyuk ${x.boyut.buyuk}`, `- ${lang === 'en' ? 'Default period' : 'Varsayılan dönem'}: ${x.donem.join(' → ')}`,
+      `- ${lang === 'en' ? 'Size' : 'Boyut'} (${x.ana[lang]}): kucuk ${x.boyut.kucuk}, orta ${x.boyut.orta}, buyuk ${x.boyut.buyuk}`, `- ${lang === 'en' ? 'Default period' : 'Varsayılan dönem'}: ${x.donemBoyut ? Object.entries(x.donemBoyut).map(([b, d]) => `${b} ${d.join(' → ')}`).join(', ') : x.donem.join(' → ')}`,
+      `- ${lang === 'en' ? 'Shortest period' : 'En kısa dönem'}: ${x.enKisa.ay ? x.enKisa.ay + (lang === 'en' ? ' month(s)' : ' ay') : x.enKisa.gun + (lang === 'en' ? ' days' : ' gün')}`,
       ...x.ayarlar.map(s => `- ayar.${s.id}: ${s[lang]} (${s.varsayilan}; ${s.min}–${s.max})`), '');
   }
   o.push(`${lang === 'en' ? 'Error types' : 'Hata türleri'}: ${TURLER.map(t => `${t} (${turAdi(t, lang)})`).join(', ')}`, `SQL: ${DIYALEKTLER.join(', ')}`);

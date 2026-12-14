@@ -20,6 +20,28 @@ export function anaSinir(senaryo, sinir = SINIR.tarayici) {
   return Math.floor(sinir / tn.satirOrani / 1000) * 1000;
 }
 
+// Varsayılan dönem: senaryonun dönemi; depo senaryosunda boyuta bağlı (S15/S16: Küçük 1 ay, Orta 3 ay, Büyük 6 ay).
+// Özel boyut, hacmi ona en yakın hazır boyutun dönemini alır (tanımın üstündeyse en büyüğünü).
+export function varsayilanDonem(senaryo, boyut) {
+  const tn = (SENARYOLAR[senaryo] || SENARYOLAR.eticaret).tanim, db = tn.donemBoyut;
+  if (!db) return tn.donem;
+  if (db[boyut]) return db[boyut];
+  const n = Number(boyut);
+  if (!Number.isFinite(n)) return tn.donem;
+  const sira = Object.keys(tn.boyut).sort((a, b) => tn.boyut[a] - tn.boyut[b]);
+  return db[sira.find(k => n <= tn.boyut[k]) || sira.at(-1)];
+}
+// En kısa dönem (S33): e-ticaret 1 ay (teslim + 14 günlük iade), depo 1 hafta, İK 3 ay. bitis >= bas + süre - 1 gün.
+// "1 ay": 2026-02-01 → 2026-02-28 yeter; ay sonu taşarsa ayın son gününe kısılır (01-31 + 1 ay = 02-28).
+export function enKisaBitis(senaryo, bas) {
+  const k = (SENARYOLAR[senaryo] || SENARYOLAR.eticaret).tanim.enKisa; if (!k) return bas;
+  const d = new Date(bas + 'T00:00:00Z');
+  if (k.ay) { const y = d.getUTCFullYear(), m = d.getUTCMonth() + k.ay, gun = d.getUTCDate(); const son = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d.setUTCDate(1); d.setUTCMonth(m); d.setUTCDate(Math.min(gun, son)); }
+  if (k.gun) d.setUTCDate(d.getUTCDate() + k.gun);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 // Eksik alanları varsayılanla doldurur ve sınırları uygular
 // YYYY-AA-GG ve takvimde gerçekten olan bir gün (2025-02-30 gibi değerler varsayılana düşer)
 const gecerliTarih = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && (d => !isNaN(d) && d.toISOString().slice(0, 10) === v)(new Date(v + 'T00:00:00Z'));
@@ -32,7 +54,7 @@ export function tarifDuzelt(t = {}) {
   const kir = t.kirlilik || {};
   return {
     surum: SURUM, senaryo: sen, boyut,
-    bas: gecerliTarih(t.bas) ? t.bas : tn.donem[0], bit: gecerliTarih(t.bit) ? t.bit : tn.donem[1],
+    bas: gecerliTarih(t.bas) ? t.bas : varsayilanDonem(sen, boyut)[0], bit: gecerliTarih(t.bit) ? t.bit : varsayilanDonem(sen, boyut)[1],
     tohum: Number.isFinite(+t.tohum) ? (Math.abs(Math.floor(+t.tohum)) % 2147483647) : 2026,
     mevsim: [0, 1, 1.5].includes(+t.mevsim) ? +t.mevsim : 1,
     ayar,
@@ -59,14 +81,15 @@ export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
       else if (n > max) out.push({ kod: 'boyutMax', alan: 'boyut', max });
     }
   }
-  const tarih = {};
+  const tarih = {}, vd = varsayilanDonem(sen, bosMu(t.boyut) ? 'kucuk' : t.boyut);
   for (const k of ['bas', 'bit']) {
-    if (bosMu(t[k])) { tarih[k] = tn.donem[k === 'bas' ? 0 : 1]; continue; }
+    if (bosMu(t[k])) { tarih[k] = vd[k === 'bas' ? 0 : 1]; continue; }
     if (!gecerliTarih(t[k])) out.push({ kod: 'tarih', alan: k }); else tarih[k] = t[k];
   }
   if (tarih.bas && tarih.bit) {
     if (tarih.bas > tarih.bit) out.push({ kod: 'donem', alan: 'bas' });
     else if (+tarih.bas.slice(0, 4) < MIN_YIL || +tarih.bit.slice(0, 4) > MAX_YIL) out.push({ kod: 'donemYil', alan: +tarih.bas.slice(0, 4) < MIN_YIL ? 'bas' : 'bit' });
+    else if (tarih.bit < enKisaBitis(sen, tarih.bas)) out.push({ kod: 'donemKisa', alan: 'bit', senaryo: sen, enKisa: tn.enKisa, enAz: enKisaBitis(sen, tarih.bas) });
   }
   if (!bosMu(t.tohum)) { const n = tamSayi(t.tohum); if (!Number.isFinite(n) || n < 0 || n > TOHUM_UST) out.push({ kod: 'tohum', alan: 'tohum' }); }
   if (!bosMu(t.mevsim) && ![0, 1, 1.5].includes(Number(t.mevsim))) out.push({ kod: 'mevsim', alan: 'mevsim' });
@@ -93,6 +116,7 @@ export function uret(tarifGirdi, { ilerleme, sinir = SINIR.tarayici } = {}) {
   const tarif = tarifDuzelt(tarifGirdi);
   const S = SENARYOLAR[tarif.senaryo];
   const [bas, bit] = donemKontrol(tarif.bas, tarif.bit);
+  if (tarif.bit < enKisaBitis(tarif.senaryo, tarif.bas)) throw Object.assign(new Error('donemKisa'), { code: 'donemKisa' });
   const N = hedefSayi(tarif);
   const max = anaSinir(tarif.senaryo, sinir);
   if (N > max) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge', max });

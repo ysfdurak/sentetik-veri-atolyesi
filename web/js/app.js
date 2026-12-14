@@ -1,8 +1,8 @@
 // Sentetik Veri Atölyesi arayüzü. Ayarlar formdan bir "tarif" nesnesine çevrilir; üretim Worker'da yapılır.
 // Ekrana yazılan her değer esc() ile kaçışlanır.
 import { t as tt, turAdi, metin, notYaz, kontrolAdi } from './i18n.js';
-import { SENARYOLAR, tarifDuzelt, tarifSorunlari } from './uret.js';
-import { TURLER } from './kirlet.js';
+import { SENARYOLAR, tarifDuzelt, tarifSorunlari, varsayilanDonem } from './uret.js';
+import { TURLER, ORAN, SATIR_ORAN } from './kirlet.js';
 import { DIYALEKTLER, adCevir } from './disa.js';
 import { fmtH, yuzde } from './paket.js';
 
@@ -31,16 +31,28 @@ function cizForm() {
   seg($('mevsim'), [0, 1, 1.5].map(m => [m, esc(L('mevsim.' + m))]), S.mevsim, 'mevsim');
   seg($('kirlilik'), ['yok', 'hafif', 'orta', 'agir'].map(k => [k, esc(L('kir.' + k))]), S.kir, 'kir');
   $('turKutu').hidden = S.kir === 'yok';
+  const yz = v => yuzde(v, S.lang);
+  $('kirIpucu').textContent = L('ay.kirIpucu', { h: yz(ORAN.hafif), o: yz(ORAN.orta), a: yz(ORAN.agir), kh: yz(SATIR_ORAN.hafif), ko: yz(SATIR_ORAN.orta), ka: yz(SATIR_ORAN.agir) });
+  $('kirIpucu').hidden = S.kir === 'yok';
   $('turler').innerHTML = TURLER.map(x => `<label><input type="checkbox" data-tur="${x}"${S.turler.has(x) ? ' checked' : ''}> ${esc(turAdi(x, S.lang))}</label>`).join('');
   seg($('dil'), ['tr', 'en'].map(d => [d, esc(L('dil.' + d))]), S.dil, 'dil');
   $('bicimler').innerHTML = [['csv', 'CSV'], ['xlsx', 'Excel'], ['sql', 'SQL'], ['json', 'JSON']].map(([v, l]) => `<label><input type="checkbox" data-bicim="${v}"${S.bicim.has(v) ? ' checked' : ''}> ${l}</label>`).join('');
   $('diyalektler').hidden = !S.bicim.has('sql');
   $('diyalektler').innerHTML = `<span class="muted fs13">${esc(L('ay.diyalekt'))}:</span> ` + DIYALEKTLER.map(d => `<label><input type="checkbox" data-diy="${d}"${S.diy.has(d) ? ' checked' : ''}> ${esc(L('d.' + d))}</label>`).join('');
   $('ozelAyar').innerHTML = tn.ayarlar.map(a => `<label><span>${esc(a[S.lang])}</span><span class="birim"><input type="number" data-ayar="${esc(a.id)}" min="${a.min}" max="${a.max}" step="${a.tur === 'tl' ? 1000 : 1}" value="${esc(S.ayar[a.id] ?? a.varsayilan)}" inputmode="decimal"><i>${a.tur === 'yuzde' ? '%' : a.tur === 'binde' ? '‰' : a.tur === 'tl' ? 'TL' : ''}</i></span></label>`).join('');
-  if (!$('bas').value) { $('bas').value = tn.donem[0]; $('bit').value = tn.donem[1]; }
+  if (!$('bas').value) donemYaz();
+  $('donemNot').hidden = !tn.donemBoyut;
   if (!$('tohum').value) $('tohum').value = 2026;
   $('langSwitch').setAttribute('lang', S.lang === 'tr' ? 'en' : 'tr');
   bayatKontrol();
+}
+// Varsayılan dönemi forma yazar (depoda boyuta bağlı). zorla = false ise yalnız tarihler hâlâ önceki varsayılandaysa
+// (kullanıcı kendi tarihini yazdıysa ezilmez).
+let sonVarsayilan = null;
+function donemYaz(zorla = true) {
+  const v = varsayilanDonem(S.senaryo, S.boyut === 'ozel' ? $('ozelSayi').value : S.boyut);
+  if (!zorla && !(sonVarsayilan && $('bas').value === sonVarsayilan[0] && $('bit').value === sonVarsayilan[1])) return;
+  $('bas').value = v[0]; $('bit').value = v[1]; sonVarsayilan = v;
 }
 const anaMax = () => { const tn = SENARYOLAR[S.senaryo].tanim; return Math.floor(1_200_000 / tn.satirOrani / 1000) * 1000; };
 // Formun ham değerleri (yazıldığı gibi): doğrulama bunlara bakar, üretim tarifDuzelt'ten geçmiş hâlini kullanır
@@ -53,6 +65,7 @@ function tarif(h = formHam()) { return tarifDuzelt({ ...h, boyut: S.boyut === 'o
 function sorunMetni(p, senaryo = S.senaryo) {
   const tn = (SENARYOLAR[senaryo] || SENARYOLAR.eticaret).tanim;
   if (p.kod === 'donem' || p.kod === 'donemYil') return L('err.' + p.kod);
+  if (p.kod === 'donemKisa') return L('v.donemKisa.' + p.senaryo, { enAz: p.enAz });
   if (p.kod === 'tarih') return L('v.tarih', { alan: L(p.alan === 'bas' ? 'ay.bas' : 'ay.bit') });
   if (p.kod === 'ayar') { const a = tn.ayarlar.find(x => x.id === p.ayar); return L('v.ayar', { ad: a ? a[S.lang] : p.ayar, min: sayi(p.min), max: sayi(p.max) }); }
   return L('v.' + p.kod, { deger: p.deger, max: sayi(p.max), ana: tn.ana[S.lang] });
@@ -77,7 +90,7 @@ function tarifUygula(t0) {
   S.senaryo = t.senaryo; S.boyut = typeof t.boyut === 'number' ? 'ozel' : t.boyut; S.mevsim = t.mevsim; S.kir = t.kirlilik.duzey; S.dil = t.dil; S.ayar = t.ayar;
   S.turler = new Set(t.kirlilik.turler || TURLER);
   $('ozelSayi').value = typeof t.boyut === 'number' ? t.boyut : '';
-  $('bas').value = t.bas; $('bit').value = t.bit; $('tohum').value = t.tohum;
+  $('bas').value = t.bas; $('bit').value = t.bit; $('tohum').value = t.tohum; sonVarsayilan = null;
   cizForm();
 }
 
@@ -86,18 +99,20 @@ const worker = new Worker('js/worker.js', { type: 'module' });
 worker.onmessage = (ev) => {
   const m = ev.data; if (m.id !== S.req) return;
   if (m.tur === 'ilerleme') { $('dolu').style.width = Math.round(m.p * 100) + '%'; $('uretBtn').textContent = L('busy', { p: Math.round(m.p * 100) }); return; }
-  if (m.tur === 'sonuc') { bitti(); S.paket = false; const kaydir = S.kullanici; S.ozet = m.ozet; S.tablo = m.ozet.tablolar[S.senaryo === 'ik' ? 2 : S.senaryo === 'depo' ? 3 : 3].ad; S.surum = 'temiz'; S.anFiltre = ''; cizSonuc(); bayatKontrol(); if (kaydir && matchMedia('(max-width: 960px)').matches) $('sonuc').scrollIntoView({ block: 'start' }); return; }
+  if (m.tur === 'sonuc') { bitti(); S.paket = false; const kaydir = S.kullanici; S.ozet = m.ozet; S.tablo = (m.ozet.tablolar.find(t => t.ad === m.ozet.tanim.ana.tablo) || m.ozet.tablolar[0]).ad; S.surum = 'temiz'; S.anFiltre = ''; cizSonuc(); bayatKontrol(); if (kaydir && matchMedia('(max-width: 960px)').matches) $('sonuc').scrollIntoView({ block: 'start' }); return; }
   if (m.tur === 'zip') { const blob = new Blob([m.bytes], { type: 'application/zip' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = m.ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); S.paket = false; bayatKontrol(); $('indirBtn').disabled = S.bayat; $('indirMsg').textContent = L('indirildi', { ad: m.ad, boyut: boyutYaz(m.bytes.byteLength) }); return; }
   if (m.tur === 'hata') {
     // Üretim düştüyse Worker'daki önceki sonuç silinmiştir: ekranda eski, ilgisiz sonuç ve indirme düğmesi bırakılmaz
     bitti(); S.paket = false;
     if (m.code !== 'yok') { S.ozet = null; $('sonuc').hidden = true; $('sonucaGit').hidden = true; }
-    hata(m.code === 'donem' ? L('err.donem') : m.code === 'donemYil' ? L('err.donemYil') : m.code === 'tooLarge' ? L('err.tooLarge') : m.message);
+    hata(['donem', 'donemYil', 'donemKisa', 'tooLarge'].includes(m.code) ? L('err.' + m.code) : m.message);
   }
 };
 const boyutYaz = b => b > 1048576 ? sayi(b / 1048576, 1) + ' MB' : sayi(Math.max(1, b / 1024)) + ' KB';
 function hata(msg) { $('hata').textContent = msg; $('hata').hidden = false; $('formMsg').textContent = ''; $('hata').scrollIntoView({ block: 'nearest' }); }
-function bitti() { $('uretBtn').disabled = false; $('uretBtn').textContent = L('btn.uret'); $('ilerleme').hidden = true; }
+// S74: üretim sürerken form denetimleri kapalı (sonuç hangi ayarla üretildi belirsizleşmesin); düğmeler eylem çubuğunda
+function formKilit(k) { for (const f of document.querySelectorAll('#ayar fieldset')) f.disabled = k; }
+function bitti() { formKilit(false); $('uretBtn').disabled = false; $('uretBtn').textContent = L('btn.uret'); $('ilerleme').hidden = true; }
 function uret() {
   $('hata').hidden = true;
   const h = formHam(), sorun = tarifSorunlari(h);
@@ -105,7 +120,7 @@ function uret() {
   if (sorun.length) { hata(sorun.map(p => sorunMetni(p)).join(' ')); bayatKontrol(); return; }
   const t = tarif(h);
   // üretim sürerken Worker'daki önceki sonuç silinmiştir: eski zip indirilmesin
-  S.req++; $('uretBtn').disabled = true; $('indirBtn').disabled = true; $('ilerleme').hidden = false; $('dolu').style.width = '0%';
+  S.req++; formKilit(true); $('uretBtn').disabled = true; $('indirBtn').disabled = true; $('ilerleme').hidden = false; $('dolu').style.width = '0%';
   worker.postMessage({ tur: 'uret', id: S.req, tarif: t });
 }
 
@@ -114,14 +129,16 @@ function cizSonuc() {
   const o = S.ozet; $('sonuc').hidden = false;
   $('ozetBaslik').textContent = L('sum.ok', { tablo: o.tablolar.length, satir: sayi(o.toplam) });
   const ihlal = o.kontrol.filter(k => k.ihlal).length, sapma = o.hedefler.filter(x => !hedefTutuyor(x)).length;
-  $('ozetMetin').textContent = [ihlal ? L('sum.ihlal', { n: ihlal }) : L('sum.temiz'), sapma ? L(sapma === 1 ? 'sum.sapma1' : 'sum.sapmaN', { n: sapma }) : '', o.kirli ? L('sum.kirli', { n: sayi(o.kirli.toplam) }) : '', o.kirli && o.kirli.sinirda ? L('sum.sinirda', { n: sayi(o.kirli.sinir) }) : ''].filter(Boolean).join(' ');
+  $('ozetMetin').textContent = [ihlal ? L('sum.ihlal', { n: ihlal }) : L('sum.temiz'), sapma ? L(sapma === 1 ? 'sum.sapma1' : 'sum.sapmaN', { n: sapma }) : '', o.kirli ? L('sum.kirli', { n: sayi(o.kirli.toplam) }) : '', o.kirli && o.kirli.olcek < 1 ? L('sum.olcek', { n: sayi(o.kirli.sinir), k: o.kirli.olcek.toLocaleString(S.lang === 'en' ? 'en-US' : 'tr-TR', { maximumSignificantDigits: 3 }) }) : '', o.kirli && o.kirli.sinirda ? L('sum.sinirda', { n: sayi(o.kirli.sinir) }) : ''].filter(Boolean).join(' ');
   $('ozetSure').textContent = `${o.tanim.ad[S.lang]} · ${o.tarif.bas} → ${o.tarif.bit} · ${L('sum.sure', { ms: sayi(o.sure), tohum: o.tarif.tohum })}`;
   $('indirMsg').textContent = ''; $('indirMsg').classList.remove('uyari');
   $('sonucaGit').hidden = false; $('sonucaGit').textContent = L('sonucaGit', { ozet: L('sum.ok', { tablo: o.tablolar.length, satir: sayi(o.toplam) }) });
   cizTabs(); cizPanel();
 }
 const TABS = ['onizleme', 'iliski', 'egilim', 'dogrulama', 'anahtar', 'sozluk'];
-function cizTabs() { $('tabs').innerHTML = TABS.map(k => `<button type="button" role="tab" class="tab" id="tab-${k}" aria-selected="${S.tab === k}" tabindex="${S.tab === k ? 0 : -1}" aria-controls="panel" data-tab="${k}">${esc(L('tab.' + k))}${k === 'anahtar' && S.ozet.kirli ? ` <b>${sayi(S.ozet.kirli.toplam)}</b>` : ''}</button>`).join(''); $('panel').setAttribute('aria-labelledby', 'tab-' + S.tab); }
+// S49: sekme şeridi sağa taşıyorsa (telefon) kenar solar; sona kaydırılınca kalkar
+function tabDevam() { const e = $('tabs'); e.classList.toggle('devam', e.scrollLeft + e.clientWidth < e.scrollWidth - 2); }
+function cizTabs() { $('tabs').innerHTML = TABS.map(k => `<button type="button" role="tab" class="tab" id="tab-${k}" aria-selected="${S.tab === k}" tabindex="${S.tab === k ? 0 : -1}" aria-controls="panel" data-tab="${k}">${esc(L('tab.' + k))}${k === 'anahtar' && S.ozet.kirli ? ` <b>${sayi(S.ozet.kirli.toplam)}</b>` : ''}</button>`).join(''); $('panel').setAttribute('aria-labelledby', 'tab-' + S.tab); const sec = $('tab-' + S.tab); if (sec && sec.scrollIntoView && $('tabs').scrollWidth > $('tabs').clientWidth) sec.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tabDevam(); }
 function cizPanel() {
   const p = $('panel');
   p.innerHTML = S.tab === 'onizleme' ? onizleme() : S.tab === 'iliski' ? iliski() : S.tab === 'egilim' ? egilim() : S.tab === 'dogrulama' ? dogrulama() : S.tab === 'anahtar' ? anahtar() : sozluk();
@@ -185,18 +202,29 @@ function iliski() {
   }
   return `<div class="erbox">${s}</svg></div>`;
 }
+// S52: eksen değerleri yuvarlak (1, 2, 2,5, 5 × 10^n adımlar)
+function guzelAdim(max, n = 4) {
+  const ham = max / n, us = Math.pow(10, Math.floor(Math.log10(ham || 1))), k = ham / us;
+  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? 2.5 : k <= 5 ? 5 : 10) * us;
+}
 function egilim() {
-  const e = S.ozet.egilim.seri; if (!e.length) return '';
-  const W = 760, H = 260, P = { l: 52, r: 12, t: 16, b: 42 };
-  const max = Math.max(...e.map(x => x[1])) * 1.08;
+  const eg = S.ozet.egilim, e = eg.seri; if (!e.length) return '';
+  const W = 760, H = 260, P = { l: 56, r: 12, t: 16, b: 42 };
+  const adim = guzelAdim(Math.max(1, ...e.map(x => x[1]))), max = Math.ceil(Math.max(1, ...e.map(x => x[1])) / adim) * adim;
   const x = i => P.l + (e.length === 1 ? 0 : i * (W - P.l - P.r) / (e.length - 1)), y = v => H - P.b - v / max * (H - P.t - P.b);
   const olcu = { eticaret: { tr: 'sipariş sayısı', en: 'orders' }, depo: { tr: 'toplama satırı', en: 'pick lines' }, ik: { tr: 'izin başlangıcı', en: 'leave starts' } }[S.ozet.tarif.senaryo][S.lang];
-  let s = `<svg class="eg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L('eg.baslik', { olcu }))}">`;
-  for (let k = 0; k <= 4; k++) { const v = max * k / 4; s += `<line class="izg" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text class="eks" x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end">${sayi(v)}</text>`; }
+  const baslik = L(eg.gunluk ? 'eg.baslikGun' : 'eg.baslik', { olcu });
+  // günlük seride etiket AA-GG, aylıkta YYYY-AA
+  const etiket = k => eg.gunluk ? k.slice(5) : k;
+  let s = `<svg class="eg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(baslik)}">`;
+  for (let v = 0; v <= max + adim / 2; v += adim) s += `<line class="izg" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text class="eks" x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end">${sayi(v, adim < 1 ? 1 : 0)}</text>`;
   s += `<polyline class="cizgi" points="${e.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}"/>`;
-  e.forEach((p, i) => { s += `<circle class="nk" cx="${x(i)}" cy="${y(p[1])}" r="3"><title>${esc(p[0])}: ${sayi(p[1])}</title></circle>`; if (e.length <= 14 || i % Math.ceil(e.length / 12) === 0) s += `<text class="eks" x="${x(i)}" y="${H - P.b + 16}" text-anchor="middle">${esc(p[0])}</text>`; });
-  const sen = S.ozet.tarif.senaryo, not = sen !== 'ik' && S.ozet.tarif.mevsim === 0 ? 'eg.notDuz' : sen === 'eticaret' ? 'eg.not' : 'eg.not.' + sen;
-  return `<h3 class="fs16">${esc(L('eg.baslik', { olcu }))}</h3><div class="egbox">${s}</svg></div><p class="muted fs13">${esc(L(not))}</p>`;
+  const sik = Math.ceil(e.length / 12);
+  e.forEach((p, i) => { s += `<circle class="nk" cx="${x(i)}" cy="${y(p[1])}" r="${eg.gunluk && e.length > 40 ? 2 : 3}"><title>${esc(p[0])}: ${sayi(p[1])}</title></circle>`; if (e.length <= 14 || i % sik === 0) s += `<text class="eks" x="${x(i)}" y="${H - P.b + 16}" text-anchor="middle">${esc(etiket(p[0]))}</text>`; });
+  const sen = S.ozet.tarif.senaryo, not = eg.gunluk ? 'eg.notGun' : sen !== 'ik' && S.ozet.tarif.mevsim === 0 ? 'eg.notDuz' : sen === 'eticaret' ? 'eg.not' : 'eg.not.' + sen;
+  // S69: grafiğin değerleri klavye ve ekran okuyucu için tablo olarak da var
+  const tablo = `<details class="egtablo"><summary>${esc(L('eg.tablo'))}</summary><div class="tablo dar" tabindex="0"><table><thead><tr><th>${esc(L('eg.donem'))}</th><th>${esc(olcu)}</th></tr></thead><tbody>${e.map(p => `<tr><td>${esc(p[0])}</td><td class="say">${sayi(p[1])}</td></tr>`).join('')}</tbody></table></div></details>`;
+  return `<h3 class="fs16">${esc(baslik)}</h3><div class="egbox">${s}</svg></div><p class="muted fs13">${esc(L(not))}</p>${tablo}`;
 }
 function dogrulama() {
   // hedef, tolerans ve gerçekleşen aynı biçimde (oran %, binde ‰); "tutuyor" yalnız toleransın içinde
@@ -232,8 +260,8 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-senaryo],[data-boyut],[data-mevsim],[data-kir],[data-dil],[data-tab],[data-surum],[data-anfiltre]');
   if (!el) return;
   const d = el.dataset;
-  if (d.senaryo) { if (S.senaryo !== d.senaryo) { S.senaryo = d.senaryo; S.ayar = {}; const tn = SENARYOLAR[S.senaryo].tanim; $('bas').value = tn.donem[0]; $('bit').value = tn.donem[1]; } cizForm(); return; }
-  if (d.boyut) { S.boyut = d.boyut; cizForm(); if (d.boyut === 'ozel') $('ozelSayi').focus(); return; }
+  if (d.senaryo) { if (S.senaryo !== d.senaryo) { S.senaryo = d.senaryo; S.ayar = {}; donemYaz(); } cizForm(); return; }
+  if (d.boyut) { S.boyut = d.boyut; if (d.boyut === 'ozel' && !$('ozelSayi').value) $('ozelSayi').value = SENARYOLAR[S.senaryo].tanim.boyut.kucuk; donemYaz(false); cizForm(); if (d.boyut === 'ozel') $('ozelSayi').focus(); return; }
   if (d.mevsim) { S.mevsim = +d.mevsim; cizForm(); return; }
   if (d.kir) { S.kir = d.kir; cizForm(); return; }
   if (d.dil) { S.dil = d.dil; cizForm(); if (S.ozet) cizPanel(); return; }
@@ -249,6 +277,7 @@ document.addEventListener('change', (ev) => {
   if (e.dataset.bicim) { e.checked ? S.bicim.add(e.dataset.bicim) : S.bicim.delete(e.dataset.bicim); $('diyalektler').hidden = !S.bicim.has('sql'); }
   if (e.dataset.diy) { e.checked ? S.diy.add(e.dataset.diy) : S.diy.delete(e.dataset.diy); }
   if (e.dataset.ayar) S.ayar[e.dataset.ayar] = e.value;
+  if (e.id === 'ozelSayi') { donemYaz(false); bayatKontrol(); }
 });
 document.addEventListener('focusin', (ev) => { const kb = ev.target.closest && ev.target.closest('.kirb'); if (kb) kirBilgi(kb); });
 document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('#ayar')) { ev.target.removeAttribute('aria-invalid'); bayatKontrol(); } });
@@ -296,6 +325,8 @@ $('langSwitch').addEventListener('click', () => {
   cizForm(); if (S.ozet) { cizSonuc(); bayatKontrol(); }
 });
 
+$('tabs').addEventListener('scroll', tabDevam, { passive: true });
+addEventListener('resize', () => { if (S.ozet) tabDevam(); });
 cizForm();
 $('ayar').classList.add('hazir');
 uret();

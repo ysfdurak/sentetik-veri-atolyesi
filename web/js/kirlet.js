@@ -7,7 +7,7 @@ import { notYaz } from './i18n.js';
 
 export const TURLER = ['yinelenen', 'yakinKopya', 'bosluk', 'buyukKucuk', 'karakter', 'ilYazim', 'tarihBicimi', 'sayiMetin', 'eksik', 'aykiri', 'yetim', 'tarihMantik'];
 export const ORAN = { hafif: 0.003, orta: 0.01, agir: 0.03 };
-const SATIR_ORAN = { hafif: 0.002, orta: 0.006, agir: 0.015 };
+export const SATIR_ORAN = { hafif: 0.002, orta: 0.006, agir: 0.015 };
 export const ANAHTAR_SINIR = 200000;
 
 // UTF-8 baytlarını Windows-1252 gibi okumak: "ü" → "Ã¼", "ş" → "ÅŸ"
@@ -39,9 +39,15 @@ function uygun(tur, c, t) {
 
 // Anahtar sınırına (ANAHTAR_SINIR) ulaşılınca yeni hata eklenmez: kirli veride anahtarda olmayan hata kalmaz.
 // sinirda = true olursa arayüz ve README bunu söyler (Ağır düzey büyük veride tam uygulanamaz).
-export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR } = {}) {
+export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = true } = {}) {
   const turler = new Set((ayar.turler && ayar.turler.length ? ayar.turler : TURLER).filter(x => TURLER.includes(x)));
-  const oran = ORAN[ayar.duzey] || ORAN.hafif, sOran = SATIR_ORAN[ayar.duzey] || SATIR_ORAN.hafif;
+  let oran = ORAN[ayar.duzey] || ORAN.hafif, sOran = SATIR_ORAN[ayar.duzey] || SATIR_ORAN.hafif;
+  // S22: beklenen hata sayısı sınırı aşıyorsa oranlar her tabloda AYNI katsayıyla düşürülür; yoksa sınır ilk tablolarda
+  // dolar ve son tablolar hiç kirlenmezdi. Beklenen sayı üst tahmindir (boş hücre ve Türkçe harfsiz metin atlanır);
+  // %5 pay rastgele dalgalanmaya karşı. Katsayı sözlüğe ve özete yazılır.
+  const beklenen = beklenenHata(tablolar, turler, oran, sOran);
+  const olcek = olcekle && beklenen > sinir ? Number((sinir / beklenen * 0.95).toPrecision(3)) : 1;
+  oran *= olcek; sOran *= olcek;
   const anahtar = [], ozet = Object.fromEntries(TURLER.map(t => [t, 0]));
   const T = Object.fromEntries(tablolar.map(t => [t.ad, t]));
   const kirli = [];
@@ -95,7 +101,8 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR } = {}) {
             case 'yetim': { const [ft, fc] = c.fk.split('.'); const F = T[ft]; const fi = F.sutunlar.findIndex(x => x.ad === fc); yeni = typeof v === 'number' ? 900000000 + r.int(1, 99999999) : `X${r.int(100, 999)}`; not = { kod: 'yetim', tablo: ft, sutun: fc }; void fi; break; }
           }
           if (yeni === v) { kilitli.delete(ri * 1000 + ci); continue; }
-          if (!ekle(so, ci, tur, yeni, not)) break;
+          // S43: her hata türünün anahtarda açıklayıcı bir notu olur (eskiden yalnız eksik, yetim ve kopyada vardı)
+          if (!ekle(so, ci, tur, yeni, not || { kod: tur })) break;
         }
       }
     });
@@ -130,7 +137,20 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR } = {}) {
   }
   const sonAnahtar = anahtar.map(a => ({ satir: a.satir, tablo: a.tablo, pk: a.pk, sutun: a.sutun, tur: a.tur, temiz: a.temiz, kirli: a.kirli, not: a.not, nk: a.nk }));
   for (const k of kirli) delete k._nesne;
-  return { tablolar: kirli, anahtar: sonAnahtar, ozet, toplam: sonAnahtar.length, sinirda: doldu, sinir };
+  return { tablolar: kirli, anahtar: sonAnahtar, ozet, toplam: sonAnahtar.length, sinirda: doldu, sinir, olcek, beklenen: Math.round(beklenen) };
+}
+
+// Ölçeklemesiz beklenen hata sayısı: hücre hataları (uygun sütun × tür × satır × oran) + kopya satırlar
+export function beklenenHata(tablolar, turler, oran, sOran) {
+  let top = 0;
+  for (const t of tablolar) {
+    const n = t.satirlar.length; if (!n) continue;
+    for (const c of t.sutunlar) for (const tur of turler) if (tur !== 'yinelenen' && tur !== 'yakinKopya' && uygun(tur, c, t)) top += Math.min(n, n * oran);
+    const pkI = t.sutunlar.findIndex(c => c.pk);
+    if (turler.has('yinelenen')) top += n * sOran;
+    if (turler.has('yakinKopya') && pkI >= 0 && t.sutunlar[pkI].tur === 'int' && t.sutunlar.some(c => c.tur === 'text' && !c.fk && !c.pk)) top += n * sOran * 0.5;
+  }
+  return top;
 }
 
 

@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { uret, tarifSorunlari, anaSinir, SINIR } from '../web/js/uret.js';
+import { uret, tarifSorunlari, tarifDuzelt, anaSinir, SINIR, SENARYOLAR } from '../web/js/uret.js';
 import { kirlet, anahtarUygula, sayiBicim } from '../web/js/kirlet.js';
-import { csv } from '../web/js/disa.js';
+import { csv, sql } from '../web/js/disa.js';
 import { dosyalar, sozlukMd } from '../web/js/paket.js';
 import { Rng } from '../web/js/rng.js';
 import { kontroller as ikKontroller } from '../web/js/senaryolar/ik.js';
@@ -190,12 +190,32 @@ test('S20/S21/S72: metin olarak sayı CSV\'de temizden farklı; büyük-küçük
   }
 });
 
-test('S22: anahtar sınırına gelince kirli veride anahtarsız hata kalmaz ve bu işaretlenir', () => {
+test('S22: beklenen hata sınırı aşıyorsa oranlar her tabloda aynı katsayıyla ölçeklenir; hatalar ilk tablolarda yığılmaz', () => {
   const r = uret({ senaryo: 'eticaret', boyut: 1500, tohum: 5, kirlilik: { duzey: 'yok' } });
-  for (const sinir of [50, 400, 2000]) {
+  const dagilim = k => { const m = {}; for (const a of k.anahtar) m[a.tablo] = (m[a.tablo] || 0) + 1; return m; };
+  const tam = kirlet(r.tablolar, { duzey: 'agir' }, new Rng(5).alt('kirlet'));
+  assert.equal(tam.olcek, 1, 'sınırın altında ölçekleme yok');
+  const tamD = dagilim(tam);
+  for (const sinir of [400, 2000]) {
     const k = kirlet(r.tablolar, { duzey: 'agir' }, new Rng(5).alt('kirlet'), { sinir });
-    assert.ok(k.toplam <= sinir && k.sinirda, `sınır ${sinir}: ${k.toplam}`);
+    assert.ok(k.toplam <= sinir && k.olcek < 1 && k.olcek > 0, `sınır ${sinir}: ${k.toplam}, katsayı ${k.olcek}`);
+    assert.ok(k.toplam >= sinir * 0.5, `sınır ${sinir}: ölçek fazla küçük, ${k.toplam} hata`);
+    // bağımsız ölçüt: her tablonun hata payı ölçeklemesiz sürümdeki payına yakın; son tablolar da kirlenir
+    const d = dagilim(k);
+    for (const t of r.tablolar) {
+      const pTam = (tamD[t.ad] || 0) / tam.toplam, p = (d[t.ad] || 0) / k.toplam;
+      if (pTam >= 0.05) assert.ok(Math.abs(p - pTam) < Math.max(0.06, pTam * 0.5), `sınır ${sinir}: ${t.ad} payı ${p.toFixed(3)} (ölçeklemesiz ${pTam.toFixed(3)})`);
+    }
+    const son = r.tablolar.filter(t => (tamD[t.ad] || 0) / tam.toplam >= 0.05).at(-1);
+    assert.ok(d[son.ad] > 0, `sınır ${sinir}: son tablo (${son.ad}) kirlenmedi`);
     assert.equal(Object.values(k.ozet).reduce((a, b) => a + b, 0), k.toplam, 'özet anahtardaki kadar');
+    anahtarUygula(k.tablolar, k.anahtar).forEach((t, i) => assert.deepEqual(t.satirlar, r.tablolar[i].satirlar, `sınır ${sinir}: ${t.ad}`));
+    assert.match(sozlukMd({ ...r, tarif: { ...r.tarif, kirlilik: { duzey: 'agir' } }, kirli: k }, { dil: 'tr' }), new RegExp(`katsayı ${String(k.olcek).replace('.', ',')}`), 'sözlük katsayıyı yazar');
+  }
+  // ölçekleme kapalıyken de sınır korunur: anahtarsız hata kalmaz ve bu işaretlenir
+  for (const sinir of [50, 400]) {
+    const k = kirlet(r.tablolar, { duzey: 'agir' }, new Rng(5).alt('kirlet'), { sinir, olcekle: false });
+    assert.ok(k.toplam <= sinir && k.sinirda, `sınır ${sinir}: ${k.toplam}`);
     anahtarUygula(k.tablolar, k.anahtar).forEach((t, i) => assert.deepEqual(t.satirlar, r.tablolar[i].satirlar, `sınır ${sinir}: ${t.ad}`));
   }
   assert.equal(kirlet(r.tablolar, { duzey: 'hafif' }, new Rng(5).alt('kirlet')).sinirda, false);
@@ -278,4 +298,100 @@ test('S09/S18/S19/S70: tarif.json biçimleri taşır; her hedefin toleransı var
 test('csv okuyucu yardımcı kendini doğrular', () => {
   const t = { sutunlar: [{ ad: 'a' }, { ad: 'b' }], satirlar: [['x;y', 'he said "hi"'], [null, ' baş']] };
   assert.deepEqual(csvOku(csv(t), ';'), [['a', 'b'], ['x;y', 'he said "hi"'], ['', ' baş']]);
+});
+
+// --- Kullanıcı kararları (14 Aralık 2026): S15/S16, S13, S33, S43, S55 ---
+
+test('S15/S16: depoda dönem boyuta bağlı, satır sayıları aynı; kadro doluluğu ölçüsü veriden bağımsız hesapla tutar', () => {
+  const tn = SENARYOLAR.depo.tanim;
+  assert.deepEqual([tn.boyut.kucuk, tn.boyut.orta, tn.boyut.buyuk], [40000, 250000, 900000], 'satır sayıları değişmedi');
+  assert.equal(anaSinir('depo'), 1000000, 'tarayıcı sınırı değişmedi');
+  const ay = t => { const [a, b] = [t.bas, t.bit].map(gunNo); return Math.round((b - a + 1) / 30.4); };
+  assert.equal(ay(tarifDuzelt({ senaryo: 'depo', boyut: 'kucuk' })), 1);
+  assert.equal(ay(tarifDuzelt({ senaryo: 'depo', boyut: 'orta' })), 3);
+  assert.equal(ay(tarifDuzelt({ senaryo: 'depo', boyut: 'buyuk' })), 6);
+  assert.equal(ay(tarifDuzelt({ senaryo: 'depo', boyut: 3000 })), 1, 'özel boyut en yakın hazır boyutun dönemini alır');
+  assert.equal(ay(tarifDuzelt({ senaryo: 'depo', boyut: 600000 })), 6);
+  assert.deepEqual(tarifSorunlari({ senaryo: 'depo', boyut: 'buyuk' }), [], 'varsayılan dönem geçerli');
+  assert.equal(tarifDuzelt({ senaryo: 'eticaret', boyut: 'buyuk' }).bas, '2025-01-01', 'diğer senaryolar etkilenmez');
+  const r = uret({ senaryo: 'depo', boyut: 'kucuk', tohum: 3, kirlilik: { duzey: 'yok' } });
+  const T = Object.fromEntries(r.tablolar.map(t => [t.ad, t]));
+  // bağımsız: tamamlanan satır / (vardiyaya yazılan toplayıcı × net 7,5 saat)
+  const rol = new Map(T.personel.satirlar.map(p => [p[0], p[6]]));
+  const toplayiciVardiya = T.personel_vardiya.satirlar.filter(v => rol.get(v[4]) === 'Toplayıcı').length;
+  const tamam = T.toplama_gorevi.satirlar.filter(g => g[10] !== 'IPTAL').length;
+  const h = r.hedefler.find(x => x.ad.tr.startsWith('Kadro doluluğu'));
+  assert.ok(h && h.tur === 'bilgi', 'Doğrulama\'da kadro doluluğu var');
+  assert.ok(Math.abs(h.gercek - tamam / (toplayiciVardiya * 7.5)) < 1e-9, `${h.gercek} ≠ ${tamam / (toplayiciVardiya * 7.5)}`);
+  assert.match(h.not.tr, /doluluk %\d+/);
+  // eski varsayılanda (22 ay) toplayıcı-vardiya başına 4-5 satır düşüyordu; şimdi en az ~80
+  assert.ok(tamam / toplayiciVardiya > 80, `toplayıcı-vardiya başına ${(tamam / toplayiciVardiya).toFixed(1)} satır`);
+  for (const x of r.hedefler) if (x.hedef != null) assert.ok(Math.abs(x.gercek - x.hedef) <= Math.abs(x.hedef) * x.tol, `${x.ad.tr}: ${x.gercek} / ${x.hedef}`);
+});
+
+test('S13: pozisyon_bant yıllık bantları tutar; bant dışı oranı o yılın bandıyla gerçekçi; SQL, CSV ve Excel\'de var', async () => {
+  for (const [ayar, enAz, enCok] of [[{}, 0.01, 0.2], [{ zam: 0 }, 0, 0], [{ zam: 60 }, 0.01, 0.25]]) {
+    const r = uret({ senaryo: 'ik', boyut: 300, tohum: 7, kirlilik: { duzey: 'yok' }, ayar });
+    const T = Object.fromEntries(r.tablolar.map(t => [t.ad, t]));
+    const zam = (ayar.zam ?? 35) / 100, bas = r.tarif.bas, bit = r.tarif.bit;
+    const yillar = []; for (let y = +bas.slice(0, 4); y <= +bit.slice(0, 4); y++) yillar.push(y);
+    assert.equal(T.pozisyon_bant.satirlar.length, T.pozisyon.satirlar.length * yillar.length);
+    // bağımsız: dönem başı bandı × dönem içindeki (o yıla kadarki) Ocak zamları
+    const poz = new Map(T.pozisyon.satirlar.map(p => [p[0], p]));
+    for (const [, pid, y, alt, ust] of T.pozisyon_bant.satirlar) {
+      let c = 1; for (let k = +bas.slice(0, 4); k <= y; k++) if (`${k}-01-01` >= bas) c *= 1 + zam;
+      assert.ok(Math.abs(alt - poz.get(pid)[4] * c) <= 5 && Math.abs(ust - poz.get(pid)[5] * c) <= 5, `poz ${pid} ${y}: ${alt}-${ust}`);
+    }
+    const bant = new Map(T.pozisyon_bant.satirlar.map(b => [b[1] + '|' + b[2], b]));
+    let dis = 0;
+    for (const p of T.personel.satirlar) { const b = bant.get(p[10] + '|' + (p[7] || bit).slice(0, 4)); assert.ok(b, `personel ${p[0]} için bant yok`); if (p[14] < b[3] || p[14] > b[4]) dis++; }
+    const oran = dis / T.personel.satirlar.length;
+    assert.ok(oran >= enAz && oran <= enCok, `zam ${zam}: bant dışı %${(oran * 100).toFixed(1)}`);
+  }
+  // SQL'de yıla göre JOIN gerçekten çalışır; dışa aktarımlarda tablo var
+  const { DatabaseSync } = await import('node:sqlite');
+  const r = uret({ senaryo: 'ik', boyut: 120, tohum: 2, kirlilik: { duzey: 'hafif' } });
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys = ON'); db.exec(sql(r.tablolar, 'sqlite'));
+  const q = db.prepare(`SELECT COUNT(*) n, SUM(CASE WHEN p.brut_ucret < b.ucret_alt OR p.brut_ucret > b.ucret_ust THEN 1 ELSE 0 END) dis
+    FROM personel p JOIN pozisyon_bant b ON b.pozisyon_id = p.pozisyon_id AND b.yil = CAST(substr(COALESCE(p.isten_ayrilis, '${r.tarif.bit}'), 1, 4) AS INTEGER)`).get();
+  assert.equal(q.n, tab(r, 'personel').satirlar.length, 'her çalışanın o yıla ait bandı var');
+  assert.ok(q.dis > 0 && q.dis < q.n * 0.2, `bant dışı ${q.dis}/${q.n}`);
+  assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
+  const fl = await dosyalar({ ...r, tarif: { ...r.tarif, dil: 'en' } }, { bicimler: ['csv', 'xlsx', 'sql'], diyalektler: ['tsql'] }, JSZip);
+  const ad = new Set(fl.map(f => f.yol.split('/').slice(1).join('/')));
+  assert.ok(ad.has('clean/csv/position_band.csv') && ad.has('dirty/csv/position_band.csv'), [...ad].join(', '));
+  assert.match(fl.find(f => f.yol.endsWith('clean/sql/ik_tsql.sql')).icerik, /CREATE TABLE position_band \(/);
+  const wb = await JSZip.loadAsync(fl.find(f => f.yol.endsWith('clean/ik.xlsx')).icerik);
+  assert.match(await wb.file('xl/workbook.xml').async('string'), /name="position_band"/);
+  const md = sozlukMd(r, { dil: 'tr' });
+  assert.match(md, /### pozisyon_bant \(/); assert.match(md, /FK → pozisyon\.pozisyon_id/);
+});
+
+test('S33: en kısa dönem senaryoya göre zorunlu (e-ticaret 1 ay, depo 1 hafta, İK 3 ay)', () => {
+  const kod = t => tarifSorunlari(t).map(p => p.kod);
+  for (const [senaryo, bas, kisa, yeter] of [['eticaret', '2026-02-01', '2026-02-27', '2026-02-28'], ['eticaret', '2026-03-15', '2026-04-13', '2026-04-14'], ['depo', '2026-10-01', '2026-10-06', '2026-10-07'], ['ik', '2026-01-01', '2026-03-30', '2026-03-31']]) {
+    const p = tarifSorunlari({ senaryo, bas, bit: kisa });
+    assert.deepEqual(p.map(x => x.kod), ['donemKisa'], `${senaryo} ${bas} → ${kisa}`);
+    assert.equal(p[0].enAz, yeter); assert.equal(p[0].alan, 'bit');
+    assert.deepEqual(kod({ senaryo, bas, bit: yeter }), [], `${senaryo} ${bas} → ${yeter}`);
+    assert.throws(() => uret({ senaryo, bas, bit: kisa, boyut: 50 }), e => e.code === 'donemKisa', 'üretim de reddeder');
+  }
+  assert.deepEqual(kod({ senaryo: 'eticaret', bas: '2026-01-01', bit: '2026-01-01' }), ['donemKisa'], 'tek gün');
+});
+
+test('S43/S55: anahtardaki her hatanın notu var; kirli Excel\'in son sayfası cevap anahtarı', async () => {
+  const r = uret({ senaryo: 'eticaret', boyut: 1500, tohum: 6, kirlilik: { duzey: 'orta' } });
+  const bos = r.kirli.anahtar.filter(a => !a.not);
+  assert.deepEqual(bos.map(a => a.tur).slice(0, 5), [], 'notsuz hata türü');
+  for (const dil of ['tr', 'en']) {
+    const fl = await dosyalar({ ...r, tarif: { ...r.tarif, dil } }, { bicimler: ['xlsx'] }, JSZip);
+    const kirliX = fl.find(f => /\/(kirli|dirty)\/eticaret_(kirli|dirty)\.xlsx$/.test(f.yol));
+    const wb = await JSZip.loadAsync(kirliX.icerik);
+    const sayfalar = [...(await wb.file('xl/workbook.xml').async('string')).matchAll(/name="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(sayfalar.at(-1), dil === 'en' ? 'error_key' : 'hata_anahtari');
+    const x = await wb.file(`xl/worksheets/sheet${sayfalar.length}.xml`).async('string');
+    assert.equal((x.match(/<row /g) || []).length, r.kirli.anahtar.length + 1, 'her hata bir satır');
+    const temiz = fl.find(f => /\/(temiz|clean)\/eticaret\.xlsx$/.test(f.yol));
+    assert.doesNotMatch(await (await JSZip.loadAsync(temiz.icerik)).file('xl/workbook.xml').async('string'), /hata_anahtari|error_key/);
+  }
 });

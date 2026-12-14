@@ -1,5 +1,5 @@
 // Zip paketi ve veri sözlüğü (README.md). Web ve MCP aynı içeriği üretir; MCP zip yerine klasöre yazar.
-import { csv, xlsx, xlsxUygun, sql, json, anahtarCsv, adCevir, DIYALEKTLER } from './disa.js';
+import { csv, xlsx, xlsxUygun, sql, json, anahtarCsv, anahtarTablo, adCevir, DIYALEKTLER } from './disa.js';
 import { MEVSIM, BAYRAM } from './takvim.js';
 import { SENARYOLAR } from './uret.js';
 import { t as tt, turAdi, metin, kontrolAdi } from './i18n.js';
@@ -29,8 +29,10 @@ export async function dosyalar(sonuc, secenek, JSZip) {
     if (bic.has('json')) for (const t of tablolar) out.push({ yol: `${kok}/${kl}/json/${tad(t)}.json`, icerik: json(t, dil) });
     if (bic.has('sql')) for (const d of diy) out.push({ yol: `${kok}/${kl}/sql/${tarif.senaryo}_${d}${ham ? '_ham' : ''}.sql`, icerik: sql(tablolar, d, { dil, ham, baslik }) });
     if (bic.has('xlsx')) {
-      if (xlsxUygun(tablolar) && JSZip) out.push({ yol: `${kok}/${kl}/${tarif.senaryo}${ham ? '_' + kl : ''}.xlsx`, icerik: await xlsx(JSZip, tablolar, dil) });
-      else notlar.push(L('pk.xlsxBuyuk'));
+      // S55: kirli Excel'in son sayfası cevap anahtarıdır; yalnız Excel seçen de anahtarı alır
+      const sayfalar = ham ? [...tablolar, anahtarTablo(sonuc.kirli, dil)] : tablolar;
+      if (xlsxUygun(sayfalar) && JSZip) out.push({ yol: `${kok}/${kl}/${tarif.senaryo}${ham ? '_' + kl : ''}.xlsx`, icerik: await xlsx(JSZip, sayfalar, dil) });
+      else if (!notlar.includes(L('pk.xlsxBuyuk'))) notlar.push(L('pk.xlsxBuyuk'));
     }
   }
   if (sonuc.kirli) out.push({ yol: `${kok}/${dil === 'en' ? 'dirty' : 'kirli'}/${dil === 'en' ? 'error_key' : 'hata_anahtari'}.csv`, icerik: anahtarCsv(sonuc.kirli, csvOpt) });
@@ -94,6 +96,7 @@ export function sozlukMd(sonuc, { bic, diy, dil, lang = dil, notlar = [] }) {
   if (kirli) {
     A.push(`## ${L('pk.kirlilik')}`, '', L('pk.kirlilikAcik'), '', `| ${L('pk.tur')} | ${L('pk.adet')} |`, '|---|---|');
     for (const [k, v] of Object.entries(kirli.ozet)) if (v) A.push(`| ${md(turAdi(k, lang))} | ${v} |`);
+    if (kirli.olcek && kirli.olcek < 1) A.push('', `⚠ ${L('pk.olcek', { n: sayiYaz(kirli.sinir), k: kirli.olcek.toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR', { maximumSignificantDigits: 3 }) })}`);
     if (kirli.sinirda) A.push('', `⚠ ${L('pk.sinirda', { n: sayiYaz(kirli.sinir || kirli.toplam) })}`);
     A.push('', L('pk.anahtarKullan', { temiz: dil === 'en' ? 'clean_value' : 'temiz_deger', sutun: dil === 'en' ? 'column' : 'sutun' }), '');
   }

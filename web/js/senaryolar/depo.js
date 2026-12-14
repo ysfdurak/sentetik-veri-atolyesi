@@ -15,7 +15,11 @@ export const tanim = {
   ana: { tablo: 'toplama_gorevi', tr: 'toplama satırı', en: 'pick lines' },
   boyut: { kucuk: 40000, orta: 250000, buyuk: 900000 },
   satirOrani: 1.2, // toplama satırı başına ortalama toplam satır (vardiya ataması dahil)
-  donem: ['2025-01-01', '2026-10-31'],
+  // Dönem boyuta bağlıdır (S15/S16): satır sayısı aynı kalırken günlük hacim gerçekçi olur (günde ~1.300-5.000 satır)
+  // ve kadro hacimden çıkar. 22 ayda 40.000 satır toplayıcı başına günde 4-5 satır demekti.
+  donem: ['2026-10-01', '2026-10-31'],
+  donemBoyut: { kucuk: ['2026-10-01', '2026-10-31'], orta: ['2026-08-01', '2026-10-31'], buyuk: ['2026-05-01', '2026-10-31'] },
+  enKisa: { gun: 7 },
   ayarlar: [
     { id: 'verim', tur: 'sayi', varsayilan: 85, min: 30, max: 200, tr: 'Saatlik toplama, sabah vardiyası deneyimli personel (satır/saat)', en: 'Picks per hour, experienced staff on the morning shift' },
     { id: 'hata', tur: 'binde', varsayilan: 4, min: 0, max: 50, tr: 'Toplama hata oranı (binde)', en: 'Pick error rate (per mille)' },
@@ -35,6 +39,7 @@ export const tanim = {
       'Vardiya payları: sabah %45, akşam %35, gece %20. Gece vardiyasında hız %10 düşüktür.',
       'Her toplayıcının bir hız çarpanı vardır (log-normal, ortanca 1). Yeni başlayan ilk 20 iş gününde %70 hızla başlar ve doğrusal olarak alışır.',
       'Bir siparişin satırları aynı toplayıcıya düşer ve arka arkaya toplanır; boş zaman siparişlerin arasına girer.',
+      'Dönem boyuta bağlıdır: Küçük 1 ay, Orta 3 ay, Büyük 6 ay (günde ~1.300-5.000 satır). Kadro, en yoğun günün hacminden hesaplanır; Doğrulama\'daki "Kadro doluluğu" toplayıcı başına saatte kaç satır yapıldığını gösterir.',
       'Görev süresi: 3600 / (saatlik verim × kişi çarpanı) saniye ortancalı log-normal; fazladan her adet için 4 saniye eklenir.',
       'Toplama hatası olasılığı yeni başlayanlarda 2,5 kat, gece vardiyasında 1,3 kattır. Hataların %80\'i paketleme kontrolünde, %20\'si müşteri şikâyetiyle bulunur.',
       'Personel devir oranı kadar kişi yıl içinde ayrılır ve yerine yenisi alınır; bu yüzden veride her zaman öğrenme dönemindeki kişiler vardır.'
@@ -44,6 +49,7 @@ export const tanim = {
       'Shift shares: morning 45%, evening 35%, night 20%. The night shift is 10% slower.',
       'Each picker has a speed multiplier (log-normal, median 1). A new starter begins at 70% speed for the first 20 working days and catches up linearly.',
       'All lines of an order go to the same picker and are picked back to back; idle time falls between orders.',
+      'The period depends on the size: Small 1 month, Medium 3 months, Large 6 months (about 1,300-5,000 lines a day). Staffing is sized from the busiest day; "Staff utilisation" under Validation shows how many lines each picker does per hour.',
       'Task time: log-normal with median 3600 / (hourly rate × picker multiplier) seconds; 4 seconds are added for each extra unit.',
       'The probability of a pick error is 2.5 times higher for new starters and 1.3 times higher on the night shift. 80% of errors are found at the packing check, 20% through a customer complaint.',
       'As many staff as the turnover rate leave during the year and are replaced, so the data always contains people in their learning period.'
@@ -82,7 +88,9 @@ function uret(ctx) {
   const kapasite = ayar.verim * 7 * 0.85;
   const yeniPersonel = (d, v, giris, rol = 'Toplayıcı') => {
     const p = kisi(r.per, 0.35), id = ++pid;
-    const o = { id, d, v, giris, cikis: null, hiz: rol === 'Toplayıcı' ? r.per.lognormal(1, 0.15) : 0, rol, iGun: 0 };
+    // iGun: çalışılan iş günü (öğrenme eğrisi ve yeni başlayan hata çarpanı buna bakar). Dönem başından önce işe girenin
+    // o güne kadarki iş günleri sayılır; yoksa kısa dönemde (1 ay) dönem başı kadrosunun hepsi "yeni başlayan" görünürdü.
+    const o = { id, d, v, giris, cikis: null, hiz: rol === 'Toplayıcı' ? r.per.lognormal(1, 0.15) : 0, rol, iGun: giris < bas ? Math.round((bas - giris) * 5 / 7) : 0 };
     per.push([id, `D${String(id).padStart(5, '0')}`, p.ad, p.soyad, d.kod, v.kod, rol, iso(giris), null]);
     return o;
   };
@@ -96,7 +104,7 @@ function uret(ctx) {
   });
   // HDK kapanınca personelin işten çıkışı
   const gor = T.toplama_gorevi.satirlar, pv = T.personel_vardiya.satirlar, hat = T.toplama_hatasi.satirlar;
-  let gid = 0, aid = 0, hid2 = 0, sipNo = 1000000;
+  let gid = 0, aid = 0, hid2 = 0, sipNo = 1000000, topSaat = 0;
   const devirGunluk = ayar.devir / 100 / 365;
   for (let di = 0; di < gunluk.length; di++) {
     const g = bas + di, b = gunBilgisi(g);
@@ -118,6 +126,7 @@ function uret(ctx) {
       for (const p of sira) { if (kap >= n) break; bugun.push(p); kap += kapOf(p); }
       if (kap < n) n = kap; // havuz yetmiyorsa hacim kapasiteye iner (fazla mesai yok)
       for (const p of [H.amir, ...bugun]) pv.push([++aid, iso(g), d.kod, v.kod, p.id]);
+      topSaat += bugun.length * vSure / 3600; // toplayıcı-saat: vardiyaya çağrılan toplayıcının net vardiya süresi
       let kalan = n, kalanKap = kap;
       bugun.forEach(p => {
         const kp = kapOf(p), pay = Math.min(kalan, Math.round(kalan * kp / Math.max(1, kalanKap)));
@@ -162,9 +171,16 @@ function uret(ctx) {
   // kapanan depo personeli kapanış günü ayrılır
   for (const d of DEPOLAR.filter(x => x.kapanis)) VARDIYALAR.forEach(v => { const H = havuz[d.kod + v.kod]; for (const p of [...H.list, H.amir]) if (!p.cikis && gun(d.kapanis) <= bit) { p.cikis = gun(d.kapanis); per[p.id - 1][8] = d.kapanis; } });
   const tamam = gor.filter(x => x[10] !== 'IPTAL');
+  // kadro doluluğu (S16): saatlik toplama yalnız görev süresine baktığı için kadro dolmasa da "tutuyor" diyordu
+  const agirlikliVerim = ayar.verim * (VAR_PAY[0] + VAR_PAY[1] * VARDIYALAR[1].verim + VAR_PAY[2] * VARDIYALAR[2].verim);
+  const doluluk = tamam.length / Math.max(1, topSaat), tamDolu = agirlikliVerim * 0.85;
   const hedefler = [
     { ad: { tr: 'Toplama satırı sayısı', en: 'Pick lines' }, hedef: N, gercek: gor.length, tur: 'sayi', tol: 0.05 },
-    { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(ayar.verim * (VAR_PAY[0] + VAR_PAY[1] * VARDIYALAR[1].verim + VAR_PAY[2] * VARDIYALAR[2].verim) * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[9].replace(' ', 'T') + 'Z') - Date.parse(x[8].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin vardiya paylarıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz daha aşağı çeker', en: 'Target is the setting weighted by shift shares; staff in their learning period pull the average slightly lower' } },
+    { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(agirlikliVerim * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[9].replace(' ', 'T') + 'Z') - Date.parse(x[8].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin vardiya paylarıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz daha aşağı çeker', en: 'Target is the setting weighted by shift shares; staff in their learning period pull the average slightly lower' } },
+    { ad: { tr: 'Kadro doluluğu (satır / toplayıcı-saat)', en: 'Staff utilisation (lines per picker-hour)' }, hedef: null, gercek: doluluk, tur: 'bilgi', not: {
+      tr: `Vardiyaya çağrılan toplayıcıların net 7,5 saati üzerinden. Tam dolu bir toplayıcı ≈ ${tamDolu.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat (hedefin %85'i); bu veride doluluk %${Math.round(doluluk / tamDolu * 100)}. Her depo ve vardiyada en az bir toplayıcı çalıştığı için hacim küçüldükçe doluluk düşer.`,
+      en: `Over the net 7.5 hours of each picker called to a shift. A fully loaded picker ≈ ${tamDolu.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines/hour (85% of target); utilisation in this data is ${Math.round(doluluk / tamDolu * 100)}%. Every warehouse and shift has at least one picker, so utilisation falls as volume shrinks.`
+    } },
     { ad: { tr: 'Toplama hata oranı', en: 'Pick error rate' }, hedef: ayar.hata / 1000, gercek: hat.length / Math.max(1, tamam.length), tur: 'binde', tol: 0.35, not: { tr: 'Yeni başlayan ve gece çarpanları oranı hedefin üstüne çıkarır', en: 'New-starter and night multipliers push the rate above target' } }
   ];
   return { tablolar: Object.values(T), hedefler };

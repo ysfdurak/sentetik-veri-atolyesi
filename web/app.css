@@ -42,6 +42,9 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width:
 legend { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 0; margin-bottom: 6px }
 fieldset.iki { grid-template-columns: 1fr 1fr; align-items: end }
 fieldset.iki legend { grid-column: 1 / -1 }
+/* S58/S73: alanın altındaki kısa açıklama */
+.ipucu { grid-column: 1 / -1; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted) }
+.ipucu[hidden] { display: none }
 label { display: grid; gap: 3px; font-size: 13.5px; min-width: 0 }
 input[type=number], input[type=date], select { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 6px 8px; width: 100%; min-width: 0 }
 .kartlar { display: grid; gap: 6px }
@@ -88,6 +91,8 @@ input[type=number], input[type=date], select { border: 1px solid var(--line); ba
 .sonuc h2 { font-size: clamp(22px, 2.8vw, 30px); font-weight: 500; line-height: 1.18 }
 .indir { display: grid; gap: 4px; justify-items: end }
 .tabs { display: flex; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 3px; gap: 2px; overflow-x: auto; justify-self: start; max-width: 100%; scrollbar-width: thin }
+/* S49: sekmeler telefonda yana kayar; sağda devamı varsa kenar solar (JS .devam sınıfını kaydırmaya göre koyar) */
+.tabs.devam { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent) }
 .tab { border: 0; background: transparent; border-radius: 3px; padding: 7px 12px; font-weight: 500; font-size: 14px; white-space: nowrap }
 .tab b { font-weight: 600; margin-left: 4px; color: var(--mid) }
 .tab[aria-selected="true"] { background: var(--ink); color: var(--bg) }
@@ -132,6 +137,10 @@ tr.kopya td { background: color-mix(in srgb, var(--mid) 16%, transparent) }
 .eks { font-size: 10.5px; fill: var(--muted) }
 .cizgi { fill: none; stroke: var(--accent); stroke-width: 2.2 }
 .nk { fill: var(--accent) }
+/* S69: eğilim değerleri tablo olarak (klavye ve ekran okuyucu) */
+.egtablo { margin-top: 8px; font-size: 13px }
+.egtablo summary { cursor: pointer; color: var(--muted) }
+.egtablo .tablo { max-height: 260px; margin-top: 6px }
 
 footer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted) }
 footer p { flex-basis: 100% }

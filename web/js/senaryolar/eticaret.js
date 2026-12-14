@@ -14,6 +14,7 @@ export const tanim = {
   boyut: { kucuk: 5000, orta: 50000, buyuk: 150000 },
   satirOrani: 5.5, // sipariş başına ortalama toplam satır (bütün tablolar); tarayıcı sınırı bundan hesaplanır
   donem: ['2025-01-01', '2026-10-31'],
+  enKisa: { ay: 1 }, // teslim ve 14 günlük iade süresi (S33)
   ayarlar: [
     { id: 'iade', tur: 'yuzde', varsayilan: 7, min: 0, max: 30, tr: 'İade oranı (satır)', en: 'Return rate (lines)' },
     { id: 'iptal', tur: 'yuzde', varsayilan: 3, min: 0, max: 15, tr: 'İptal oranı', en: 'Cancellation rate' },

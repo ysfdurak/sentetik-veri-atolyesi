@@ -37,7 +37,7 @@ npm test        # isteğe bağlı
 
 | Araç | Ne yapar | Yazar mı? |
 |---|---|---|
-| `senaryolari_listele` | Senaryolar, tablolar, boyutlar, varsayılan dönem, ayarlar (kimlik, varsayılan, aralık), hata türleri, SQL diyalektleri | Hayır |
+| `senaryolari_listele` | Senaryolar, tablolar, boyutlar, varsayılan dönem (depoda boyuta göre), en kısa dönem, ayarlar (kimlik, varsayılan, aralık), hata türleri, SQL diyalektleri | Hayır |
 | `veri_onizle` | Bellekte üretir: tablo satır sayıları, hedef/gerçekleşen, bütünlük kontrolleri, kirlilik özeti, istenen tablonun ilk satırları (`tablo`, `satir`) | Hayır |
 | `veri_uret` | `hedef` klasörüne README.md, tarif.json, `temiz/` ve `kirli/` altında seçilen biçimler (`bicimler`: csv, xlsx, sql, json; `diyalektler`) ve `hata_anahtari.csv` | Yalnızca yeni klasör |
 | `veri_sozlugu` | Veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları | Hayır |

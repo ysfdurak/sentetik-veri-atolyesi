@@ -3,7 +3,7 @@
 import '../vendor/jszip.min.js';
 import { uret } from './uret.js';
 import { zip, sozlukMd, sonucBaslik } from './paket.js';
-import { ayAnahtari, gun } from './takvim.js';
+import { ayAnahtari, gun, iso } from './takvim.js';
 
 const JSZip = self.JSZip;
 let son = null;
@@ -21,12 +21,15 @@ function ozet(r) {
   const anahtarTur = {};
   if (r.kirli) for (const a of r.kirli.anahtar) { const l = anahtarTur[a.tur] || (anahtarTur[a.tur] = []); if (l.length < AN) l.push(a); }
   const [et, ec] = EGILIM[r.tarif.senaryo]; const T = r.tablolar.find(x => x.ad === et); const ci = T.sutunlar.findIndex(x => x.ad === ec);
-  const ay = new Map(); for (const row of T.satirlar) { const v = row[ci]; if (!v) continue; const k = ayAnahtari(gun(v.slice(0, 10))); ay.set(k, (ay.get(k) || 0) + 1); }
+  // 92 günden kısa dönemde (depo Küçük/Orta) aylık çizgi bir iki noktaya düşer: seri günlüktür, boş günler 0 yazılır
+  const b0 = gun(r.tarif.bas), b1 = gun(r.tarif.bit), gunluk = b1 - b0 + 1 <= 92;
+  const ay = new Map(); if (gunluk) for (let g = b0; g <= b1; g++) ay.set(iso(g), 0);
+  for (const row of T.satirlar) { const v = row[ci]; if (!v) continue; const k = gunluk ? v.slice(0, 10) : ayAnahtari(gun(v.slice(0, 10))); if (gunluk && !ay.has(k)) continue; ay.set(k, (ay.get(k) || 0) + 1); }
   return {
     tarif: r.tarif, tanim: r.tanim, toplam: r.toplam, sure: r.sure, hedefler: r.hedefler, kontrol: r.kontrol, baslik: sonucBaslik(r, r.tarif.dil),
     tablolar: r.tablolar.map((t, i) => ({ ad: t.ad, en: t.en, aciklama: t.aciklama, sutunlar: t.sutunlar, n: t.satirlar.length, on: t.satirlar.slice(0, ON), kirliN: r.kirli ? r.kirli.tablolar[i].satirlar.length : null, kirliOn: r.kirli ? r.kirli.tablolar[i].satirlar.slice(0, ON) : null })),
     kirli: r.kirli ? { toplam: r.kirli.toplam, ozet: r.kirli.ozet, anahtar: r.kirli.anahtar.slice(0, AN), anahtarTur, hucre: kirliHucre, sinirda: r.kirli.sinirda, sinir: r.kirli.sinir } : null,
-    egilim: { tablo: et, seri: [...ay.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1) },
+    egilim: { tablo: et, gunluk, seri: [...ay.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1) },
     // sözlük sekmesi: anlatım arayüz dilinde, adlar seçilen sütun dilinde (dört birleşim önceden hazırlanır)
     sozluk: Object.fromEntries(['tr', 'en'].flatMap(lang => ['tr', 'en'].map(dil => [lang + '|' + dil, sozlukMd(r, { bic: null, diy: [], dil, lang })])))
   };

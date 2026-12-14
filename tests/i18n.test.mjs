@@ -33,8 +33,9 @@ test('i18n: HTML ve koddaki her anahtar katalogda', async () => {
   for (const k of ['yok', 'hafif', 'orta', 'agir']) anahtar.add('kir.' + k);
   for (const k of ['0', '1', '1.5']) anahtar.add('mevsim.' + k);
   for (const k of ['onizleme', 'iliski', 'egilim', 'dogrulama', 'anahtar', 'sozluk']) anahtar.add('tab.' + k);
-  for (const k of ['eg.not.depo', 'eg.not.ik', 'err.donem', 'err.donemYil', 'sum.sapma1', 'sum.sapmaN']) anahtar.add(k);
-  for (const k of ['eksikNull', 'eksikBos', 'eksikMetin', 'yetim', 'tarihMantik', 'kopya']) anahtar.add('not.' + k);
+  for (const k of ['eg.not.depo', 'eg.not.ik', 'err.donem', 'err.donemYil', 'err.donemKisa', 'err.tooLarge', 'sum.sapma1', 'sum.sapmaN', 'eg.baslikGun', 'eg.notGun']) anahtar.add(k);
+  for (const k of ['eticaret', 'depo', 'ik']) anahtar.add('v.donemKisa.' + k);
+  for (const k of ['eksikNull', 'eksikBos', 'eksikMetin', 'yetim', 'tarihMantik', 'kopya', 'bosluk', 'buyukKucuk', 'karakter', 'ilYazim', 'tarihBicimi', 'sayiMetin', 'aykiri']) anahtar.add('not.' + k);
   assert.ok(anahtar.size > 60);
   for (const k of anahtar) assert.ok(k in DICT.tr && k in DICT.en, `katalogda yok: ${k}`);
 });

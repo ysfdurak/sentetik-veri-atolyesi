@@ -18,7 +18,8 @@ Kimin için: Power BI, SQL ya da Python öğrenen ve gerçek şirket verisi kull
 - **Türkiye'ye uygun:** müşteriler illere TÜİK 2023 nüfusuyla dağılır; Ramazan ve Kurban Bayramı (2020-2027), resmî tatiller, Efsane Cuma, 11.11, yılbaşı ve okul dönemi talebi etkiler; kargo süresi bölgeye göre değişir; yıllık izin hakkı İş Kanunu md. 53'e göre hesaplanır; fiyatlar ...9,90 biçimindedir ve enflasyonla artar.
 - **Ayarlanabilir:** dönem, mevsimsellik ve senaryo ayarları (iade, iptal, fiyat artışı, büyüme; verim, hata oranı, personel devri; işten ayrılma, taban maaş, zam). Ekrandaki "Doğrulama" sekmesi hedef ile gerçekleşeni yan yana koyar.
 - **Kirli sürüm ve cevap anahtarı:** 12 hata türü (yinelenen kayıt, yakın kopya, boşluk, büyük-küçük harf, bozuk Türkçe karakter, il yazımı, tarih biçimi, metin olarak sayı, eksik değer, aykırı değer, yetim kayıt, tarih mantığı). Anahtarda her hatanın satırı, sütunu, temiz ve kirli değeri vardır; anahtar uygulanınca veri temiz sürüme birebir döner.
-- **Dışa aktarım:** tek zip içinde CSV (Türkçe Excel için `;` ve UTF-8 BOM), Excel (her tablo bir sayfa), SQL (SQL Server, PostgreSQL, MySQL, Oracle, BigQuery, SQLite; tablo oluşturma + veri + yabancı anahtarlar), JSON, veri sözlüğü (README.md) ve `tarif.json`. Sütun adları Türkçe ya da İngilizce.
+- **Doğrulama:** geçersiz ayar (aralık dışı oran, 10'dan küçük ya da tarayıcı sınırını aşan boyut, geçersiz tohum ya da tarih, seçilmemiş hata türü) sessizce düzeltilmez; alan işaretlenir ve neden yazılır. Ayarlar sonuçtan sonra değişirse sonuç "eski" diye işaretlenir ve yeniden üretilmeden indirilmez.
+- **Dışa aktarım:** tek zip içinde CSV (Türkçe Excel için `;` ve UTF-8 BOM), Excel (her tablo bir sayfa), SQL (SQL Server, PostgreSQL, MySQL, Oracle, BigQuery, SQLite; tablo oluşturma + veri + yabancı anahtarlar), JSON, veri sözlüğü (README.md) ve `tarif.json`. Sütun adları Türkçe ya da İngilizce; İngilizce pakette cevap anahtarı, veri sözlüğü ve SQL açıklamaları da İngilizcedir. İngilizce tablo adları hiçbir diyalektte ayrılmış sözcük değildir (`return_request`, `leave_request`, `issue_date`, `job_level`).
 - **Gizlilik:** veri tarayıcıda üretilir, sunucuya gitmez; ölçüm yok. Gerçek kişi yoktur: ad ve soyadlar sık kullanılan adlardan rastgele birleştirilir, e-postalar `.test` alan adındadır, kimlik numarası, telefon ve kart numarası üretilmez.
 
 ## Klasör yapısı
@@ -43,7 +44,8 @@ docs/                MCP kurulumu, proje rehberi
 
 ```bash
 cd mcp && npm install
-npm test             # 11 test: 150 üretimde bütünlük, SQL'in SQLite'ta çalışması, MCP
+npm test             # 28 test: 150 üretimde bütünlük, SQL'in SQLite'ta çalışması, tarif doğrulaması, çeviri kataloğu, MCP
+python3 ../tests/arayuz_test.py   # arayüz (Playwright, Chromium): eski sonuç uyarısı, doğrulama iletileri, cevap anahtarı, İngilizce
 npm run web          # http://localhost:8080
 ```
 

@@ -12,6 +12,7 @@ export const tanim = {
   ozet: { tr: 'Müşteri, ürün, sipariş, satır, ödeme, gönderi ve iade', en: 'Customers, products, orders, lines, payments, shipments and returns' },
   ana: { tablo: 'siparis', tr: 'sipariş', en: 'orders' },
   boyut: { kucuk: 5000, orta: 50000, buyuk: 150000 },
+  satirOrani: 5.5, // sipariş başına ortalama toplam satır (bütün tablolar); tarayıcı sınırı bundan hesaplanır
   donem: ['2025-01-01', '2026-10-31'],
   ayarlar: [
     { id: 'iade', tur: 'yuzde', varsayilan: 7, min: 0, max: 30, tr: 'İade oranı (satır)', en: 'Return rate (lines)' },
@@ -20,23 +21,33 @@ export const tanim = {
     { id: 'buyume', tur: 'yuzde', varsayilan: 20, min: -30, max: 100, tr: 'Yıllık sipariş büyümesi', en: 'Yearly order growth' }
   ],
   tablolar: () => [
-    tablo('kategori', 'category', 'Ürün kategorileri', [s('kategori_id', 'int', { pk: true, en: 'category_id' }), s('kategori_adi', 'text', { en: 'category_name' }), s('kategori_kodu', 'text', { en: 'category_code' })]),
-    tablo('urun', 'product', 'Ürün kataloğu; liste fiyatı dönem başındaki fiyattır', [s('urun_id', 'int', { pk: true, en: 'product_id' }), s('urun_kodu', 'text', { en: 'sku' }), s('urun_adi', 'text', { en: 'product_name' }), s('kategori_id', 'int', { fk: 'kategori.kategori_id', en: 'category_id' }), s('liste_fiyati', 'dec', { en: 'list_price', aciklama: 'Dönem başı liste fiyatı (TL, KDV dahil)' }), s('maliyet', 'dec', { en: 'unit_cost' }), s('desi', 'int', { en: 'volumetric_weight' }), s('eklenme_tarihi', 'date', { en: 'added_on' })]),
-    tablo('musteri', 'customer', 'Kayıtlı müşteriler; bir kısmı hiç sipariş vermemiştir', [s('musteri_id', 'int', { pk: true, en: 'customer_id' }), s('ad', 'text', { en: 'first_name' }), s('soyad', 'text', { en: 'last_name' }), s('cinsiyet', 'text', { en: 'gender' }), s('dogum_yili', 'int', { en: 'birth_year' }), s('e_posta', 'text', { en: 'email', aciklama: 'Yalnız .test alan adları (gerçek adres değildir)' }), s('il', 'text', { en: 'province' }), s('kayit_tarihi', 'date', { en: 'registered_on' }), s('kayit_kanali', 'text', { en: 'signup_channel' })]),
-    tablo('siparis', 'orders', 'Siparişler; toplam = ara toplam − indirim + kargo', [s('siparis_id', 'int', { pk: true, en: 'order_id' }), s('siparis_no', 'text', { en: 'order_no' }), s('musteri_id', 'int', { fk: 'musteri.musteri_id', en: 'customer_id' }), s('siparis_zamani', 'datetime', { en: 'ordered_at' }), s('kanal', 'text', { en: 'channel' }), s('ara_toplam', 'dec', { en: 'subtotal' }), s('indirim_tutari', 'dec', { en: 'coupon_discount' }), s('kargo_ucreti', 'dec', { en: 'shipping_fee' }), s('toplam_tutar', 'dec', { en: 'total' }), s('durum', 'text', { en: 'status' })]),
-    tablo('siparis_satiri', 'order_line', 'Sipariş satırları; satır tutarı = adet × birim fiyat × (1 − indirim oranı)', [s('satir_id', 'int', { pk: true, en: 'line_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('urun_id', 'int', { fk: 'urun.urun_id', en: 'product_id' }), s('adet', 'int', { en: 'quantity' }), s('birim_fiyat', 'dec', { en: 'unit_price' }), s('indirim_orani', 'dec', { en: 'discount_rate' }), s('satir_tutari', 'dec', { en: 'line_total' })]),
-    tablo('odeme', 'payment', 'Ödemeler; kapıda ödemede ödeme zamanı teslim anıdır', [s('odeme_id', 'int', { pk: true, en: 'payment_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('odeme_yontemi', 'text', { en: 'method' }), s('taksit_sayisi', 'int', { bos: true, en: 'installments' }), s('tutar', 'dec', { en: 'amount' }), s('odeme_zamani', 'datetime', { bos: true, en: 'paid_at' }), s('durum', 'text', { en: 'status' })]),
-    tablo('gonderi', 'shipment', 'Kargo gönderileri; iptal edilen siparişin gönderisi yoktur', [s('gonderi_id', 'int', { pk: true, en: 'shipment_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('kargo_firmasi', 'text', { en: 'carrier' }), s('takip_no', 'text', { en: 'tracking_no' }), s('teslim_ili', 'text', { en: 'destination_province' }), s('kargoya_verilis', 'datetime', { en: 'shipped_at' }), s('teslim_zamani', 'datetime', { bos: true, en: 'delivered_at', sonra: 'kargoya_verilis' }), s('durum', 'text', { en: 'status' })]),
-    tablo('iade', 'return', 'İade talepleri; teslimden sonraki 14 gün içinde', [s('iade_id', 'int', { pk: true, en: 'return_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('satir_id', 'int', { fk: 'siparis_satiri.satir_id', en: 'line_id' }), s('urun_id', 'int', { fk: 'urun.urun_id', en: 'product_id' }), s('iade_adedi', 'int', { en: 'quantity' }), s('talep_tarihi', 'date', { en: 'requested_on' }), s('neden', 'text', { en: 'reason' }), s('sonuc', 'text', { en: 'outcome' }), s('iade_tutari', 'dec', { en: 'refund_amount' })])
+    tablo('kategori', 'category', { tr: 'Ürün kategorileri', en: 'Product categories' }, [s('kategori_id', 'int', { pk: true, en: 'category_id' }), s('kategori_adi', 'text', { en: 'category_name' }), s('kategori_kodu', 'text', { en: 'category_code' })]),
+    tablo('urun', 'product', { tr: 'Ürün kataloğu; liste fiyatı dönem başındaki fiyattır', en: 'Product catalogue; list price is the price at the start of the period' }, [s('urun_id', 'int', { pk: true, en: 'product_id' }), s('urun_kodu', 'text', { en: 'sku' }), s('urun_adi', 'text', { en: 'product_name' }), s('kategori_id', 'int', { fk: 'kategori.kategori_id', en: 'category_id' }), s('liste_fiyati', 'dec', { en: 'list_price', aciklama: { tr: 'Dönem başı liste fiyatı (TL, KDV dahil)', en: 'List price at the start of the period (TRY, VAT included)' } }), s('maliyet', 'dec', { en: 'unit_cost' }), s('desi', 'int', { en: 'volumetric_weight' }), s('eklenme_tarihi', 'date', { en: 'added_on' })]),
+    tablo('musteri', 'customer', { tr: 'Kayıtlı müşteriler; bir kısmı hiç sipariş vermemiştir', en: 'Registered customers; some have never ordered' }, [s('musteri_id', 'int', { pk: true, en: 'customer_id' }), s('ad', 'text', { en: 'first_name' }), s('soyad', 'text', { en: 'last_name' }), s('cinsiyet', 'text', { en: 'gender' }), s('dogum_yili', 'int', { en: 'birth_year' }), s('e_posta', 'text', { en: 'email', aciklama: { tr: 'Yalnız .test alan adları (gerçek adres değildir)', en: '.test domains only (not real addresses)' } }), s('il', 'text', { en: 'province' }), s('kayit_tarihi', 'date', { en: 'registered_on' }), s('kayit_kanali', 'text', { en: 'signup_channel' })]),
+    tablo('siparis', 'orders', { tr: 'Siparişler; toplam = ara toplam − indirim + kargo', en: 'Orders; total = subtotal − discount + shipping' }, [s('siparis_id', 'int', { pk: true, en: 'order_id' }), s('siparis_no', 'text', { en: 'order_no' }), s('musteri_id', 'int', { fk: 'musteri.musteri_id', en: 'customer_id' }), s('siparis_zamani', 'datetime', { en: 'ordered_at' }), s('kanal', 'text', { en: 'channel' }), s('ara_toplam', 'dec', { en: 'subtotal' }), s('indirim_tutari', 'dec', { en: 'coupon_discount' }), s('kargo_ucreti', 'dec', { en: 'shipping_fee' }), s('toplam_tutar', 'dec', { en: 'total' }), s('durum', 'text', { en: 'status' })]),
+    tablo('siparis_satiri', 'order_line', { tr: 'Sipariş satırları; satır tutarı = adet × birim fiyat × (1 − indirim oranı)', en: 'Order lines; line total = quantity × unit price × (1 − discount rate)' }, [s('satir_id', 'int', { pk: true, en: 'line_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('urun_id', 'int', { fk: 'urun.urun_id', en: 'product_id' }), s('adet', 'int', { en: 'quantity' }), s('birim_fiyat', 'dec', { en: 'unit_price' }), s('indirim_orani', 'dec', { en: 'discount_rate' }), s('satir_tutari', 'dec', { en: 'line_total' })]),
+    tablo('odeme', 'payment', { tr: 'Ödemeler; kapıda ödemede ödeme zamanı teslim anıdır; iade edilen siparişin ödemesi iade edildi ya da kısmen iade edildi durumundadır', en: 'Payments; for cash on delivery the payment time is the delivery time; payments of returned orders are refunded or partly refunded' }, [s('odeme_id', 'int', { pk: true, en: 'payment_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('odeme_yontemi', 'text', { en: 'method' }), s('taksit_sayisi', 'int', { bos: true, en: 'installments' }), s('tutar', 'dec', { en: 'amount' }), s('odeme_zamani', 'datetime', { bos: true, en: 'paid_at' }), s('durum', 'text', { en: 'status' })]),
+    tablo('gonderi', 'shipment', { tr: 'Kargo gönderileri; iptal edilen siparişin gönderisi yoktur', en: 'Shipments; cancelled orders have no shipment' }, [s('gonderi_id', 'int', { pk: true, en: 'shipment_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('kargo_firmasi', 'text', { en: 'carrier' }), s('takip_no', 'text', { en: 'tracking_no' }), s('teslim_ili', 'text', { en: 'destination_province' }), s('kargoya_verilis', 'datetime', { en: 'shipped_at' }), s('teslim_zamani', 'datetime', { bos: true, en: 'delivered_at', sonra: 'kargoya_verilis' }), s('durum', 'text', { en: 'status' })]),
+    tablo('iade', 'return_request', { tr: 'İade talepleri; teslimden sonraki 14 gün içinde', en: 'Return requests; within 14 days after delivery' }, [s('iade_id', 'int', { pk: true, en: 'return_id' }), s('siparis_id', 'int', { fk: 'siparis.siparis_id', en: 'order_id' }), s('satir_id', 'int', { fk: 'siparis_satiri.satir_id', en: 'line_id' }), s('urun_id', 'int', { fk: 'urun.urun_id', en: 'product_id' }), s('iade_adedi', 'int', { en: 'quantity' }), s('talep_tarihi', 'date', { en: 'requested_on' }), s('neden', 'text', { en: 'reason' }), s('sonuc', 'text', { en: 'outcome' }), s('iade_tutari', 'dec', { en: 'refund_amount' })])
   ],
-  gerekce: [
-    'Günlük sipariş sayısı takvim çarpanıyla dağılır: Kasım (Efsane Cuma), Aralık (yılbaşı), bayram öncesi yüksek; bayram günleri ve Ocak düşük.',
-    'Müşterilerin her birinin bir "alışveriş eğilimi" vardır (log-normal); bu yüzden çoğu müşteri 1-2 kez, az sayıda sadık müşteri çok kez alır.',
-    'Ürün seçimi kategori içinde Zipf dağılımıyla yapılır: az sayıda ürün çok satar.',
-    'Liste fiyatı çeyrek başlarında yıllık fiyat artışı oranında yükselir; kampanya günlerinde satır indirimi daha sık ve derindir.',
-    'Kargo süresi teslim ilinin bölgesine göre iş günü olarak eklenir; pazar, resmî tatil ve bayram günleri sayılmaz.',
-    'İade talebi teslimden sonraki 1-14 gün içindedir (mesafeli satışta cayma süresi); oran kategoriye göre değişir (ev tekstilinde yüksek).'
-  ],
+  gerekce: {
+    tr: [
+      'Günlük sipariş sayısı takvim çarpanıyla dağılır: Kasım (Efsane Cuma), Aralık (yılbaşı), bayram öncesi yüksek; bayram günleri ve Ocak düşük.',
+      'Müşterilerin her birinin bir "alışveriş eğilimi" vardır (log-normal); bu yüzden çoğu müşteri 1-2 kez, az sayıda sadık müşteri çok kez alır.',
+      'Ürün seçimi kategori içinde Zipf dağılımıyla yapılır: az sayıda ürün çok satar.',
+      'Liste fiyatı çeyrek başlarında yıllık fiyat artışı oranında yükselir; kampanya günlerinde satır indirimi daha sık ve derindir.',
+      'Kargo süresi teslim ilinin bölgesine göre iş günü olarak eklenir; pazar, resmî tatil ve bayram günleri sayılmaz.',
+      'İade talebi teslimden sonraki 1-14 gün içindedir (mesafeli satışta cayma süresi); oran kategoriye göre değişir (ev tekstilinde yüksek). Bütün satırları onaylanan iadeyle dönen siparişin ödemesi "İade edildi", bir kısmı dönenin ödemesi "Kısmen iade edildi" olur.'
+    ],
+    en: [
+      'Daily orders follow a calendar multiplier: November (Black Friday), December (New Year) and the days before religious holidays are high; holiday days and January are low.',
+      'Each customer has a "shopping propensity" (log-normal), so most customers buy once or twice and a few loyal customers buy many times.',
+      'Products are chosen within a category with a Zipf distribution: a few products sell a lot.',
+      'List prices rise at the start of each quarter by the yearly price increase; line discounts are more frequent and deeper on campaign days.',
+      'Shipping time is added in working days by the region of the destination province; Sundays, public holidays and religious holidays do not count.',
+      'Returns are requested 1-14 days after delivery (the distance-selling withdrawal period); the rate depends on the category (higher for home textiles). If every line of an order is returned and approved, its payment becomes "İade edildi" (refunded); if only some are, "Kısmen iade edildi" (partly refunded).'
+    ]
+  },
   uret
 };
 
@@ -146,13 +157,15 @@ function uret(ctx) {
       const satirNo = sip.length;
       sip.push([id, `SP${yil(g)}-${String(id).padStart(7, '0')}`, m.id, isoZaman(g, sn), kanal, tl(ara), tl(kuponK), tl(kargoK), tl(toplamK), durum]);
       // ödeme
+      let odemeSatiri = null;
       if (!(iptal && yontem === 'Kapıda ödeme')) {
         const kart = yontem === 'Kredi kartı';
         const taksit = kart ? (toplamK >= kurus(1500 * enfK) ? r.ode.pick([1, 1, 1, 3, 3, 6, 6, 9]) : 1) : null;
         let oz = isoZaman(g, Math.min(86399, sn + r.ode.int(5, 120))), od = iptal ? 'İade edildi' : 'Onaylandı';
         if (yontem === 'Kapıda ödeme') { oz = teslim ? isoZaman(teslim.g, teslim.sn) : null; od = teslim ? 'Onaylandı' : 'Bekliyor'; }
         if (yontem === 'Havale/EFT' && !iptal) oz = isoZaman(g, Math.min(86399, sn + r.ode.int(600, 7200)));
-        T.odeme.satirlar.push([++odeId, id, yontem, taksit, tl(toplamK), oz, od]);
+        odemeSatiri = [++odeId, id, yontem, taksit, tl(toplamK), oz, od];
+        T.odeme.satirlar.push(odemeSatiri);
       }
       // gönderi
       if (cikis) {
@@ -174,7 +187,12 @@ function uret(ctx) {
           iadeSatir++;
           if (!red) iadeAdet += adet;
         }
-        if (iadeAdet) sip[satirNo][9] = iadeAdet === satirAdet ? 'İade edildi' : 'Kısmen iade edildi';
+        if (iadeAdet) {
+          const tam = iadeAdet === satirAdet;
+          sip[satirNo][9] = tam ? 'İade edildi' : 'Kısmen iade edildi';
+          // para iadesi ödemeye de yansır (eskiden ödeme "Onaylandı" kalıyordu)
+          if (odemeSatiri) odemeSatiri[6] = tam ? 'İade edildi' : 'Kısmen iade edildi';
+        }
       }
     }
     if (ilerleme && di % 30 === 0) ilerleme(di / gunluk.length);
@@ -210,5 +228,10 @@ export function kontroller(T) {
   });
   say({ tr: 'İade adedi satılan adedi aşıyor', en: 'Returned quantity exceeds sold quantity' }, inc => { const sat = by('siparis_satiri'); for (const r of T.iade.satirlar) { const s = sat.get(r[2]); if (!s || r[4] > s[3] || s[2] !== r[3] || s[1] !== r[1]) inc(); } });
   say({ tr: 'Ödeme tutarı sipariş toplamından farklı', en: 'Payment amount differs from order total' }, inc => { for (const r of T.odeme.satirlar) { const s = sip.get(r[1]); if (s && Math.round(r[4] * 100) !== Math.round(s[8] * 100)) inc(); } });
+  // İptal ya da iade edilen siparişin ödemesi iade edilmiş olmalı; iade olmayan siparişin ödemesi iade sayılmamalı
+  say({ tr: 'Ödeme durumu sipariş durumuyla tutmuyor (iptal ve iade)', en: 'Payment status does not match order status (cancellation and return)' }, inc => {
+    const bek = { 'İptal edildi': 'İade edildi', 'İade edildi': 'İade edildi', 'Kısmen iade edildi': 'Kısmen iade edildi' };
+    for (const r of T.odeme.satirlar) { const s = sip.get(r[1]); if (!s) continue; const b = bek[s[9]]; if (b ? r[6] !== b : (r[6] === 'İade edildi' || r[6] === 'Kısmen iade edildi')) inc(); }
+  });
   return out;
 }

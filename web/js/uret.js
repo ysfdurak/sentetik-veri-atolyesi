@@ -1,15 +1,24 @@
 // Sentetik Veri Atölyesi çekirdeği: tarif → tablolar (temiz + isteğe bağlı kirli) + doğrulama.
 // Web (Worker) ve MCP aynı uret() fonksiyonunu kullanır.
 import { Rng } from './rng.js';
-import { donemKontrol } from './takvim.js';
+import { donemKontrol, MIN_YIL, MAX_YIL } from './takvim.js';
 import * as eticaret from './senaryolar/eticaret.js';
 import * as depo from './senaryolar/depo.js';
 import * as ik from './senaryolar/ik.js';
-import { kirlet } from './kirlet.js';
+import { kirlet, TURLER } from './kirlet.js';
 
 export const SENARYOLAR = { eticaret, depo, ik };
-export const SURUM = '0.1.0';
+export const SURUM = '0.2.0';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
+export const TOHUM_UST = 2147483646;
+const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];
+
+// Ana tablonun (sipariş, toplama satırı, çalışan) üst sınırı: satır sınırı / ana birim başına ortalama satır.
+// Üretimden ÖNCE denetlenir; yoksa 10 milyonluk istek sekmeyi dakikalarca kilitleyip çökertiyordu.
+export function anaSinir(senaryo, sinir = SINIR.tarayici) {
+  const tn = SENARYOLAR[senaryo].tanim;
+  return Math.floor(sinir / tn.satirOrani / 1000) * 1000;
+}
 
 // Eksik alanları varsayılanla doldurur ve sınırları uygular
 // YYYY-AA-GG ve takvimde gerçekten olan bir gün (2025-02-30 gibi değerler varsayılana düşer)
@@ -27,9 +36,55 @@ export function tarifDuzelt(t = {}) {
     tohum: Number.isFinite(+t.tohum) ? (Math.abs(Math.floor(+t.tohum)) % 2147483647) : 2026,
     mevsim: [0, 1, 1.5].includes(+t.mevsim) ? +t.mevsim : 1,
     ayar,
-    kirlilik: { duzey: ['yok', 'hafif', 'orta', 'agir'].includes(kir.duzey) ? kir.duzey : 'hafif', turler: Array.isArray(kir.turler) ? kir.turler.slice(0, 20) : null },
+    kirlilik: { duzey: DUZEYLER.includes(kir.duzey) ? kir.duzey : 'hafif', turler: Array.isArray(kir.turler) ? kir.turler.slice(0, 20) : null },
     dil: t.dil === 'en' ? 'en' : 'tr'
   };
+}
+
+// Tarifteki geçersiz değerleri listeler (tarifDuzelt bunları sessizce düzeltir; arayüz ve tarif yükleme önce bunu sorar).
+// Alan verilmemişse (undefined/null) varsayılan kullanılır ve sorun sayılmaz; boş metin ise sorundur.
+// Dönen her sorun { kod, alan?, deger?, ... }; metne arayüz çevirir (i18n 'v.<kod>').
+const bosMu = v => v === undefined || v === null;
+const tamSayi = v => { if (typeof v === 'string' && v.trim() === '') return NaN; const n = Number(v); return Number.isInteger(n) ? n : NaN; };
+export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
+  const out = [];
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return [{ kod: 'bicim' }];
+  if (!bosMu(t.senaryo) && !SENARYOLAR[t.senaryo]) { out.push({ kod: 'senaryo', deger: String(t.senaryo).slice(0, 40) }); return out; }
+  const sen = SENARYOLAR[t.senaryo] ? t.senaryo : 'eticaret', tn = SENARYOLAR[sen].tanim;
+  if (!bosMu(t.boyut)) {
+    if (typeof t.boyut === 'string' && tn.boyut[t.boyut]) { /* hazır boyut */ }
+    else {
+      const n = tamSayi(t.boyut), max = anaSinir(sen, sinir);
+      if (!Number.isFinite(n) || n < 10) out.push({ kod: 'boyutMin', alan: 'boyut' });
+      else if (n > max) out.push({ kod: 'boyutMax', alan: 'boyut', max });
+    }
+  }
+  const tarih = {};
+  for (const k of ['bas', 'bit']) {
+    if (bosMu(t[k])) { tarih[k] = tn.donem[k === 'bas' ? 0 : 1]; continue; }
+    if (!gecerliTarih(t[k])) out.push({ kod: 'tarih', alan: k }); else tarih[k] = t[k];
+  }
+  if (tarih.bas && tarih.bit) {
+    if (tarih.bas > tarih.bit) out.push({ kod: 'donem', alan: 'bas' });
+    else if (+tarih.bas.slice(0, 4) < MIN_YIL || +tarih.bit.slice(0, 4) > MAX_YIL) out.push({ kod: 'donemYil', alan: +tarih.bas.slice(0, 4) < MIN_YIL ? 'bas' : 'bit' });
+  }
+  if (!bosMu(t.tohum)) { const n = tamSayi(t.tohum); if (!Number.isFinite(n) || n < 0 || n > TOHUM_UST) out.push({ kod: 'tohum', alan: 'tohum' }); }
+  if (!bosMu(t.mevsim) && ![0, 1, 1.5].includes(Number(t.mevsim))) out.push({ kod: 'mevsim', alan: 'mevsim' });
+  if (t.ayar && typeof t.ayar === 'object') for (const a of tn.ayarlar) {
+    const v = t.ayar[a.id]; if (bosMu(v)) continue;
+    const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v);
+    if (!Number.isFinite(n) || n < a.min || n > a.max) out.push({ kod: 'ayar', alan: 'ayar.' + a.id, ayar: a.id, min: a.min, max: a.max });
+  }
+  const kir = t.kirlilik;
+  if (kir && typeof kir === 'object') {
+    if (!bosMu(kir.duzey) && !DUZEYLER.includes(kir.duzey)) out.push({ kod: 'kirlilik', alan: 'kirlilik' });
+    if (Array.isArray(kir.turler)) {
+      const bilinmeyen = kir.turler.filter(x => !TURLER.includes(x));
+      if (bilinmeyen.length) out.push({ kod: 'tur', alan: 'turler', deger: bilinmeyen.slice(0, 3).join(', ').slice(0, 60) });
+      else if (!kir.turler.length && (kir.duzey || 'hafif') !== 'yok') out.push({ kod: 'turBos', alan: 'turler' });
+    }
+  }
+  return out;
 }
 export function hedefSayi(t) { const tn = SENARYOLAR[t.senaryo].tanim; return typeof t.boyut === 'number' ? Math.max(10, Math.floor(t.boyut)) : tn.boyut[t.boyut]; }
 
@@ -39,11 +94,12 @@ export function uret(tarifGirdi, { ilerleme, sinir = SINIR.tarayici } = {}) {
   const S = SENARYOLAR[tarif.senaryo];
   const [bas, bit] = donemKontrol(tarif.bas, tarif.bit);
   const N = hedefSayi(tarif);
-  if (N > S.tanim.sinirAna && S.tanim.sinirAna) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge' });
+  const max = anaSinir(tarif.senaryo, sinir);
+  if (N > max) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge', max });
   const rng = new Rng(tarif.tohum).alt(tarif.senaryo);
   const sonuc = S.tanim.uret({ rng, bas, bit, N, ayar: tarif.ayar, mevsim: tarif.mevsim, ilerleme: ilerleme && (p => ilerleme(p * 0.85)) });
   const toplam = sonuc.tablolar.reduce((a, x) => a + x.satirlar.length, 0);
-  if (toplam > sinir) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge', toplam });
+  if (toplam > sinir) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge', toplam, max });
   const kontrol = [...genelKontroller(sonuc.tablolar), ...S.kontroller(Object.fromEntries(sonuc.tablolar.map(x => [x.ad, x])))];
   let kirli = null;
   if (tarif.kirlilik.duzey !== 'yok') kirli = kirlet(sonuc.tablolar, tarif.kirlilik, new Rng(tarif.tohum).alt('kirlet:' + tarif.senaryo));
@@ -51,20 +107,21 @@ export function uret(tarifGirdi, { ilerleme, sinir = SINIR.tarayici } = {}) {
   return { tarif, tanim: { id: S.tanim.id, ad: S.tanim.ad, gerekce: S.tanim.gerekce, ana: S.tanim.ana }, tablolar: sonuc.tablolar, hedefler: sonuc.hedefler, kontrol, kirli, toplam, sure: Date.now() - t0 };
 }
 
-// Birincil anahtar benzersiz, yabancı anahtar geçerli, boş olmayacak alan dolu
+// Birincil anahtar benzersiz, yabancı anahtar geçerli, boş olmayacak alan dolu.
+// Kontrol adında tablo ve sütun adı geçer: sablon ile ekranda ve sözlükte seçilen sütun dilinde yazılır (i18n kontrolAdi).
 export function genelKontroller(tablolar) {
   const T = Object.fromEntries(tablolar.map(x => [x.ad, x]));
   const out = [];
   for (const t of tablolar) {
     t.sutunlar.forEach((c, i) => {
-      if (c.pk) { const seen = new Set(); let n = 0; for (const r of t.satirlar) { const k = r[i]; if (seen.has(k)) n++; seen.add(k); } out.push({ ad: { tr: `${t.ad}: birincil anahtar benzersiz`, en: `${t.ad}: unique primary key` }, ihlal: n, genel: true }); }
+      if (c.pk) { const seen = new Set(); let n = 0; for (const r of t.satirlar) { const k = r[i]; if (seen.has(k)) n++; seen.add(k); } out.push({ ad: { tr: `${t.ad}: birincil anahtar benzersiz`, en: `${t.en}: unique primary key` }, sablon: { kod: 'pk', tablo: t.ad }, ihlal: n, genel: true }); }
       if (c.fk) {
         const [ft, fc] = c.fk.split('.'), F = T[ft]; if (!F) return;
         const fi = F.sutunlar.findIndex(x => x.ad === fc), keys = new Set(F.satirlar.map(r => r[fi]));
         let n = 0; for (const r of t.satirlar) if (r[i] != null && !keys.has(r[i])) n++;
-        out.push({ ad: { tr: `${t.ad}.${c.ad} → ${c.fk}: yetim kayıt yok`, en: `${t.ad}.${c.ad} → ${c.fk}: no orphans` }, ihlal: n, genel: true });
+        out.push({ ad: { tr: `${t.ad}.${c.ad} → ${c.fk}: yetim kayıt yok`, en: `${t.en}.${c.en || c.ad} → ${F.en}.${F.sutunlar[fi].en || fc}: no orphans` }, sablon: { kod: 'fk', tablo: t.ad, sutun: c.ad, ftablo: ft, fsutun: fc }, ihlal: n, genel: true });
       }
-      if (!c.bos) { let n = 0; for (const r of t.satirlar) if (r[i] == null || r[i] === '') n++; if (n) out.push({ ad: { tr: `${t.ad}.${c.ad}: boş değer yok`, en: `${t.ad}.${c.ad}: no empty values` }, ihlal: n, genel: true }); }
+      if (!c.bos) { let n = 0; for (const r of t.satirlar) if (r[i] == null || r[i] === '') n++; if (n) out.push({ ad: { tr: `${t.ad}.${c.ad}: boş değer yok`, en: `${t.en}.${c.en || c.ad}: no empty values` }, sablon: { kod: 'bos', tablo: t.ad, sutun: c.ad }, ihlal: n, genel: true }); }
     });
   }
   return out;

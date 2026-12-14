@@ -38,7 +38,7 @@ export function gunBilgisi(g) {
 // Gerekçe tablosu: her çarpanın nedeni veri sözlüğüne yazılır
 export const MEVSIM = {
   ay: [0.82, 0.85, 0.95, 0.98, 1.0, 1.0, 0.95, 0.97, 1.05, 1.02, 1.35, 1.2],
-  ayNeden: 'Ocak-Şubat yılbaşı sonrası durgunluk; Kasım indirim ayı; Aralık yılbaşı alışverişi',
+  ayNeden: { tr: 'Ocak-Şubat yılbaşı sonrası durgunluk; Kasım indirim ayı; Aralık yılbaşı alışverişi', en: 'January-February post-New-Year slowdown; November is the discount month; December New Year shopping' },
   haftaGunu: [1.05, 1.0, 1.0, 0.98, 0.95, 0.92, 1.1],
   haftaNeden: 'Hafta sonu cumartesi düşük, pazar akşamı ve pazartesi yüksek (çevrim içi alışveriş deseni)',
   efsaneCuma: 3.5, efsaneHafta: 1.6, onbirOnbir: 1.8, yilbasi: 1.25, bayramOncesi: 1.25, bayram: 0.75, resmi: 0.9, okul: 1.1

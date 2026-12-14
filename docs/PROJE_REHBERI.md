@@ -92,7 +92,7 @@ Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varl
 
 ## 7. Testler
 
-`cd mcp && npm test` → 11 test, ~25 sn.
+`cd mcp && npm test` → 28 test, ~30 sn. Arayüz: `python3 tests/arayuz_test.py` (Playwright, Chromium; CI'da ayrı iş).
 
 | Test | Ne kanıtlar |
 |---|---|
@@ -106,6 +106,9 @@ Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varl
 | Gizlilik | TC/telefon/IBAN sütunu yok, e-postalar `.test` ve benzersiz |
 | Hız | 100 bin sipariş (~360 bin satır) < 10 sn |
 | MCP | 4 araç, web ile bayt bayt aynı CSV, üzerine yazmama, izinli klasör dışı, dönem sınırı |
+| Tarama bulguları (`tarama-bulgulari.test.mjs`) | Çok gözlü taramanın (Aralık 2026) veri hataları: İngilizce anahtar veriye bağlanır, izin çakışmaz, izinde devamsızlık yok, hizmet yılı hakkı aşılmaz (hak bağımsız hesaplanır), dönem içi işe girenin ücreti, metin olarak sayı CSV'de temizden farklı, anahtar sınırında anahtarsız hata yok, iade ödemesi, sipariş tek toplayıcıda, tarif doğrulaması, tohum 0, ayrılmış sözcük listesi |
+| Çeviri (`i18n.test.mjs`) | TR/EN anahtar ve yer tutucu eşitliği, İngilizcede Türkçe harf yok, HTML ve koddaki her anahtar katalogda |
+| Arayüz (`arayuz_test.py`) | Eski sonuç uyarısı ve indirme kilidi, hata iletisi ekranda, form iç kaydırmasız, doğrulama iletileri, tarif yükleme, anahtar süzgeci, kirli hücre klavyeyle, radyo grubunda ok tuşu, İngilizce sözlük/anahtar/SQL; inen zip'ler açılıp okunur |
 
 Elle (bu oturumda): PostgreSQL 16'da betik yüklendi ve Sorgu Haritası örnek sorgusu çalıştı; LibreOffice Excel dosyalarını açtı; 390 ve 1350 px'te taşma yok, konsol hatası yok, koyu tema.
 

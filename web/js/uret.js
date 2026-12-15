@@ -8,7 +8,7 @@ import * as ik from './senaryolar/ik.js';
 import { kirlet, TURLER } from './kirlet.js';
 
 export const SENARYOLAR = { eticaret, depo, ik };
-export const SURUM = '0.2.0';
+export const SURUM = '0.3.0';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
 export const TOHUM_UST = 2147483646;
 const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];

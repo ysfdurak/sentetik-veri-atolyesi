@@ -1,5 +1,30 @@
 # Sürüm notları
 
+## 0.3.0 · 14 Aralık 2026 (çok gözlü taramadan kalan maddeler)
+
+Aynı tohum 0.2.0'dan farklı veri verir (ad havuzu, ürün adı ve desisi, müşteri doğum yılı, İK yaş ve yönetici ataması, depo adet dağılımı, sipariş numarası, vardiya planı ve Küçük boyutun hacmi, kirli sürümde yetim anahtarlar); `tarif.json` içindeki `surum` alanı bunu gösterir. 0.2.0 sitede birkaç saat yayında kaldığı için aynı sürüm numarasıyla farklı veri verilmesin diye sürüm yükseltildi.
+
+> **Kırıcı değişiklik (İngilizce paket dosya adları).** Sütun adları İngilizce seçildiğinde dosya ve klasör adları da İngilizce: `synthetic-ecommerce-2026.zip`, `recipe.json`, `clean/`, `dirty/`, `error_key.csv`, `ecommerce.xlsx` / `warehouse.xlsx` / `hr.xlsx`, `*_raw.sql` (tablolar `*_raw`). Türkçe paket değişmedi. "Tarif yükle" her iki adla kaydedilmiş tarifi okur.
+>
+> **Breaking change (English package file names).** With English column names, file and folder names are English too: `synthetic-ecommerce-2026.zip`, `recipe.json`, `clean/`, `dirty/`, `error_key.csv`, `ecommerce.xlsx` / `warehouse.xlsx` / `hr.xlsx`, `*_raw.sql` (tables `*_raw`). The Turkish package is unchanged.
+
+### Karar 1 (14 Aralık): vardiya hacme bağlı, Küçük depo 2×
+
+- **Vardiya hacme göre açılır.** Sabah her zaman açık. Bir depo-vardiyanın ortalama günlük hacmi bir toplayıcının vardiyalık kapasitesinin (saatlik verim × 7,5 net saat) %38'inin altındaysa o vardiya açılmaz; hacmi aynı deponun açık vardiyalarına payları oranında kayar. Açılmayan vardiyanın `verim_hedefi` satırı, kadrosu ve `personel_vardiya` kaydı yok; kadro açık vardiyaların hacminden çıkar. Varsayılan ayarla Küçük ve Orta'da Tuzla ve Gebze iki vardiya (sabah, akşam), Sincan ve Kemalpaşa yalnız sabah; Büyük'te Tuzla üç, diğerleri iki vardiya. Eskiden her depoda üç vardiya ve her vardiyada en az bir toplayıcı vardı; Kemalpaşa gece vardiyasına günde 41 satır düşüyordu.
+- **Küçük depo 40.000 → 80.000 toplama satırı** (dönem 1 ay kalır; günde ~2.580 satır, Orta'nın ~2.720'sinin altında). Orta ve Büyük değişmedi; tarayıcı sınırı (1 milyon toplama satırı) ve MCP sınırı aynı.
+- **Kadro doluluğu hedefli.** Doğrulama'da "Kadro doluluğu" artık oran: vardiyaya çağrılan toplayıcıların net saatinde yapılan satır, tam dolu bir toplayıcıya (verimin %85'i, yapılan satırların vardiya karmasıyla ağırlıklı) göre. Hedef %70, aralık %55-85. Varsayılan ayarla Küçük %64, Orta %63, Büyük %66; sapma uyarısı çıkmaz. Eskiden Küçük'te %20'ydi. Saatlik toplama hedefi de sabit vardiya payları yerine yapılan satırların vardiya karmasıyla ağırlıklandırılır.
+- **Eşik neden %38 (karardaki %50 yerine).** Gebze (hacim payı %22) ile Sincan (%20) çok yakın: Küçük'te Gebze'nin akşamına ~248, Sincan'ınkine ~226 satır/gün düşer. %50 eşik (319 satır) Gebze'yi de tek vardiyaya indiriyordu; Gebze'yi iki vardiyada tutmak için ya Küçük ~2,7 kat büyümeliydi (Orta'dan daha yoğun olurdu) ya da eşik inmeliydi. 2 kat korundu, eşik %38 seçildi.
+- Sözlükte vardiya açma kuralı yazılı (gerçekçilik kuralları; `verim_hedefi.vardiya`, `personel.vardiya` açıklamaları). Sorgu Haritası örnek sorgusu yine 4 aktif depo döndürür.
+
+### Çok gözlü taramadan kalan maddeler
+
+- **Veri gerçekçiliği.** Ad havuzu 135 kadın, 130 erkek adı ve 202 soyad: aynı ad soyadı taşıyan müşteri payı %64'ten ~%13'e indi (S60). Ürün adı katalogda benzersiz (S61); desi ürün türüne göre, ör. halı 10-30, bornoz 2-4 (S62); müşteri kayıt olduğunda en az 18 yaşında (S63); "Ölçü/beden uymadı" ile "Ölçü uymadı" tek neden oldu (S24).
+- **İK.** Ayrılan yöneticinin ekibi her durumda yeniden atanır; aktif çalışan ayrılmış kişiye bağlı kalmaz (S25). Aktif çalışan dönem sonunda 65 yaşını geçmez (S26). Üç yeni kontrol: İK'da "Aktif çalışanın yöneticisi ayrılmış", e-ticarette "Müşteri kayıt olduğunda 18 yaşından küçük" ve "Aynı ürün adı birden çok üründe".
+- **Depo.** Toplama adedi 2-12 arasında azalarak dağılır (2 adet en sık; eskiden düzdü) ve görev süresi kalibrasyonu bu dağılımdan hesaplanır (S64). Sipariş numarası e-ticaretle aynı biçimde: `SP2026-0000001` (S65); senaryolar ayrı üretildiği için numaralar birbirine bağlanmaz (sözlükte yazılı). Sorgu Haritası örnek sorgusu yine 4 aktif depo döndürür.
+- **Kirli sürüm.** Yetim kayıt anahtarı hedef tablodaki en büyük anahtarın biraz üstü (ör. 2.639 müşteride 2.682), depo kodunda gerçek koda benzeyen bir kod; eskiden 9 haneli sayıydı ve uzunluğundan fark ediliyordu (S54).
+- **Veri sözlüğü.** Her sütunun iki dilde açıklaması var: birim, alabileceği değerler ve anlamları (eskiden 65 sütunun 58'i boştu) (S45).
+- **Ekran.** Onay kutuları 18 px, satırları en az 32 px, telefonda 44 px (S48). İlişki şemasında "Sığdır" düğmesi; şema kutudan genişse ipucu çıkar, kutu klavyeyle kaydırılır (S50). Zip hazırlanırken yüzde görünür (S66). Ayarlar bu tarayıcıda saklanır, sayfa yenilenince geri gelir; "Varsayılanlara dön" düğmesi var; saklanan ayar bozuksa sayfa varsayılanla açılır ve bunu söyler (S67).
+
 ## 0.2.0 · 14 Aralık 2026 (çok gözlü tarama düzeltmeleri)
 
 Aynı tohum bu sürümde önceki sürümden farklı veri verir (depo siparişleri ve varsayılan dönemi, İK izinleri, ücretleri ve yeni bant tablosu, kirli sürüm değişti); `tarif.json` içindeki `surum` alanı bunu gösterir. 0.1.1'in verisini birebir isteyen için `v0.1.1` etiketi duruyor.

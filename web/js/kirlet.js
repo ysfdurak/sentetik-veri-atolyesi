@@ -20,6 +20,8 @@ const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
 const TR_UST = s => s.replace(/i/g, 'İ').replace(/ı/g, 'I').toUpperCase();
 const TR_ALT = s => s.replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase();
 const IL_SUTUN = /(^il$|_ili$|^calisma_ili$)/;
+// Metin yabancı anahtarda (depo_kodu) yetim kayıt için gerçek koda benzeyen ama tabloda olmayan kodlar
+const YETIM_KOD = ['BRS', 'ADN', 'KYS', 'ANT', 'ESK', 'TRB', 'SMS', 'MRS'];
 
 function uygun(tur, c, t) {
   if (c.pk) return false;
@@ -52,6 +54,22 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
   const T = Object.fromEntries(tablolar.map(t => [t.ad, t]));
   const kirli = [];
   let doldu = false;
+  // S54: yetim kaydın anahtarı inandırıcıdır: hedef tablodaki en büyük anahtarın biraz üstü (silinmiş ya da henüz aktarılmamış
+  // kayıt gibi). Eskiden 9 haneli rastgele sayıydı (900000000+); uzunluğundan fark ediliyor, JOIN alıştırması işlemiyordu.
+  // Hedef tablonun kirli sürümü (yakın kopyaların yeni anahtarları dahil) önce işlendiği için o kümede olmayan değer seçilir.
+  const yetimKume = new Map();
+  const yetimDeger = (ft, fc, v, r) => {
+    const k = ft + '.' + fc;
+    if (!yetimKume.has(k)) {
+      const F = kirli.find(x => x.ad === ft) || T[ft]; const fi = F.sutunlar.findIndex(x => x.ad === fc);
+      const kume = new Set(F.satirlar.map(x => x[fi])); let max = 0; for (const x of kume) if (typeof x === 'number' && x > max) max = x;
+      yetimKume.set(k, { kume, max });
+    }
+    const { kume, max } = yetimKume.get(k);
+    if (typeof v === 'number') { let x = max + r.int(1, Math.max(5, Math.round(max * 0.02))); while (kume.has(x)) x++; return x; }
+    const adaylar = YETIM_KOD.filter(x => !kume.has(x));
+    return adaylar.length ? r.pick(adaylar) : `X${r.int(100, 999)}`;
+  };
   for (const t of tablolar) {
     const r = rng.alt(t.ad);
     // satır nesneleri: { v: değerler, kopya: null | {tur, asil} }
@@ -98,7 +116,7 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
               else { yeni = r.pick([-v, Math.round(v * 100 * 100) / 100, 0.01]); }
               if (yeni === v) yeni = 9999;
               break;
-            case 'yetim': { const [ft, fc] = c.fk.split('.'); const F = T[ft]; const fi = F.sutunlar.findIndex(x => x.ad === fc); yeni = typeof v === 'number' ? 900000000 + r.int(1, 99999999) : `X${r.int(100, 999)}`; not = { kod: 'yetim', tablo: ft, sutun: fc }; void fi; break; }
+            case 'yetim': { const [ft, fc] = c.fk.split('.'); yeni = yetimDeger(ft, fc, v, r); not = { kod: 'yetim', tablo: ft, sutun: fc }; break; }
           }
           if (yeni === v) { kilitli.delete(ri * 1000 + ci); continue; }
           // S43: her hata türünün anahtarda açıklayıcı bir notu olur (eskiden yalnız eksik, yetim ve kopyada vardı)

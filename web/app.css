@@ -62,7 +62,10 @@ input[type=number], input[type=date], select { border: 1px solid var(--line); ba
 .birim { display: flex; align-items: center; gap: 6px }
 .birim i { font-style: normal; color: var(--muted); min-width: 1.5em; font-size: 13px }
 .cb { display: flex; flex-wrap: wrap; gap: 4px 14px }
-.cb label { display: flex; align-items: center; gap: 5px; font-size: 13.5px }
+/* S48: onay kutusu 18 px, satır en az 32 px (telefonda 44 px): etiketin tamamı tıklanır */
+.cb label { display: flex; align-items: center; gap: 7px; font-size: 13.5px; min-height: 32px }
+.cb input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent) }
+@media (pointer: coarse) { .cb label { min-height: 44px } }
 .dlist { margin-top: 4px; align-items: center }
 .turler summary { cursor: pointer; font-size: 13.5px; font-weight: 500 }
 .turler .cb { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px }
@@ -81,6 +84,8 @@ input[type=number], input[type=date], select { border: 1px solid var(--line); ba
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
 .btn.primary:hover { color: var(--accent-ink); filter: brightness(1.08) }
 .btn:disabled { opacity: .6; cursor: progress }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent) }
+#varsayilanBtn { min-height: 36px }
 .ilerleme { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden }
 .dolu { height: 100%; width: 0; background: var(--accent); transition: width .2s }
 .hata { border-left: 3px solid var(--high); padding: 6px 10px; background: var(--code); margin: 0; font-size: 14px }
@@ -123,6 +128,9 @@ tr.kopya td { background: color-mix(in srgb, var(--mid) 16%, transparent) }
 .md { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; max-height: 66vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--f-mono); margin: 0 }
 .erbox, .egbox { overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px }
 .er, .eg { display: block; font-family: var(--f-body) }
+/* S50: Sığdır açıkken şema kutu genişliğine küçülür (en boy oranı korunur) */
+.erbox.sigdir { overflow: hidden }
+.erbox.sigdir .er { width: 100%; height: auto }
 .eg { width: 100%; height: auto; min-width: 560px }
 .erk rect { fill: var(--surface); stroke: #9fb3bc }
 .erk .erb { fill: var(--accent-soft); stroke: none }
@@ -166,7 +174,7 @@ footer p { flex-basis: 100% }
 .ayar:not(.hazir) #senaryolar { min-height: 217px }
 .ayar:not(.hazir) #boyut { min-height: 45px }
 .ayar:not(.hazir) #mevsim, .ayar:not(.hazir) #kirlilik, .ayar:not(.hazir) #dil { min-height: 31px }
-.ayar:not(.hazir) #bicimler { min-height: 20px }
+.ayar:not(.hazir) #bicimler { min-height: 32px }
 .ayar:not(.hazir) #ozelAyar { min-height: 254px }
 .ayar:not(.hazir) #turler { min-height: 142px }
 @media (max-width: 960px) { .ayar:not(.hazir) #turler { min-height: 287px } }

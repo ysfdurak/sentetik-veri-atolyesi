@@ -4,6 +4,7 @@
 // Ücretler temsilîdir: gerçek piyasa verisi değildir, yalnız seviyeler arası oranı göstermek içindir.
 import { Weighted } from '../rng.js';
 import { gunBilgisi, iso, gun, yil, isGunuSay, isGunuEkle } from '../takvim.js';
+import { IK, aciklamaEkle } from './aciklama.js';
 import { s, tablo, kisi } from '../ortak.js';
 
 export const tanim = {
@@ -20,7 +21,7 @@ export const tanim = {
     { id: 'taban', tur: 'tl', varsayilan: 30000, min: 5000, max: 500000, tr: 'Dönem başı taban brüt ücret (temsilî)', en: 'Base gross salary at start (illustrative)' },
     { id: 'zam', tur: 'yuzde', varsayilan: 35, min: 0, max: 100, tr: 'Ocak ayı yıllık zam', en: 'Yearly raise in January' }
   ],
-  tablolar: () => [
+  tablolar: () => aciklamaEkle([
     tablo('departman', 'department', { tr: 'Departmanlar', en: 'Departments' }, [s('departman_id', 'int', { pk: true, en: 'department_id' }), s('departman_adi', 'text', { en: 'department_name' }), s('maliyet_merkezi', 'text', { en: 'cost_center' })]),
     tablo('pozisyon', 'position', { tr: 'Pozisyonlar ve temsilî ücret bantları (dönem başı brüt TL)', en: 'Positions and illustrative salary bands (gross TRY at the start of the period)' }, [s('pozisyon_id', 'int', { pk: true, en: 'position_id' }), s('departman_id', 'int', { fk: 'departman.departman_id', en: 'department_id' }), s('unvan', 'text', { en: 'title' }), s('seviye', 'int', { en: 'job_level' }), s('ucret_alt', 'dec', { en: 'band_min', aciklama: { tr: 'Bandın alt sınırı, dönem içindeki ilk Ocak zammından önce (brüt TL); her yılın bandı pozisyon_bant tablosunda', en: 'Band minimum before the first January raise of the period (gross TRY); the band of each year is in position_band' } }), s('ucret_ust', 'dec', { en: 'band_max', aciklama: { tr: 'Bandın üst sınırı, dönem içindeki ilk Ocak zammından önce (brüt TL)', en: 'Band maximum before the first January raise of the period (gross TRY)' } })]),
     tablo('pozisyon_bant', 'position_band', { tr: 'Pozisyonların yıllık ücret bantları (brüt TL); her Ocak zammıyla güncellenir. Bant dışı ücret, ücretin yılındaki bantla karşılaştırılır (pozisyon_id ve yil ile JOIN)', en: 'Yearly salary bands per position (gross TRY), updated with each January raise. Compare a salary with the band of its own year (JOIN on position_id and year)' }, [s('bant_id', 'int', { pk: true, en: 'band_id' }), s('pozisyon_id', 'int', { fk: 'pozisyon.pozisyon_id', en: 'position_id' }), s('yil', 'int', { en: 'year' }), s('ucret_alt', 'dec', { en: 'band_min', aciklama: { tr: 'O yılın bant alt sınırı (brüt TL)', en: 'Band minimum for that year (gross TRY)' } }), s('ucret_ust', 'dec', { en: 'band_max', aciklama: { tr: 'O yılın bant üst sınırı (brüt TL)', en: 'Band maximum for that year (gross TRY)' } })]),
@@ -28,7 +29,7 @@ export const tanim = {
     tablo('izin', 'leave_request', { tr: 'İzinler; iş günü sayısı hafta sonu, resmî tatil ve bayram düşülerek hesaplanır; bir kişinin izinleri çakışmaz', en: 'Leave; working days exclude weekends, public holidays and religious holidays; one person\'s leaves never overlap' }, [s('izin_id', 'int', { pk: true, en: 'leave_id' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'employee_id' }), s('izin_turu', 'text', { en: 'leave_type' }), s('baslangic', 'date', { en: 'start_date' }), s('bitis', 'date', { en: 'end_date', sonra: 'baslangic' }), s('is_gunu', 'int', { en: 'working_days' }), s('onay_durumu', 'text', { en: 'approval' })]),
     tablo('devamsizlik', 'attendance_issue', { tr: 'Geç gelme ve mazeretsiz devamsızlık kayıtları (onaylı izin günlerinde yok)', en: 'Late arrival and unexcused absence records (none on approved leave days)' }, [s('kayit_id', 'int', { pk: true, en: 'record_id' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'employee_id' }), s('tarih', 'date', { en: 'issue_date' }), s('tur', 'text', { en: 'type' }), s('sure_dakika', 'int', { en: 'minutes' })]),
     tablo('performans', 'performance_review', { tr: 'Yıllık performans değerlendirmesi (o yıl en az 6 ay çalışanlar)', en: 'Yearly performance review (for people who worked at least 6 months that year)' }, [s('degerlendirme_id', 'int', { pk: true, en: 'review_id' }), s('personel_id', 'int', { fk: 'personel.personel_id', en: 'employee_id' }), s('donem', 'int', { en: 'year' }), s('puan', 'dec', { en: 'score' }), s('hedef_gerceklesme', 'int', { en: 'goal_attainment_pct' }), s('degerlendiren_id', 'int', { bos: true, fk: 'personel.personel_id', en: 'reviewer_id' })])
-  ],
+  ], IK),
   gerekce: {
     tr: [
       'Yıllık izin hakkı kıdeme göre 14/20/26 iş günüdür (İş Kanunu md. 53); 50 yaş üstü en az 20 gün. Hak her hizmet yılında, işe giriş yıl dönümünde doğar; kullanım çoğunlukla yaz aylarında ve bayram köprülerindedir. Hizmet yılı takvim yılıyla örtüşmediği için bir takvim yılında iki hizmet yılının izni görülebilir; dönem başında yarısı geçmiş hizmet yılının ve dönem sonunda kesilen yılın izni kalan süreyle orantılıdır.',
@@ -91,7 +92,10 @@ function uret(ctx) {
   const zamOrani = ayar.zam / 100;
   const yeni = (di, sv, giris) => {
     const p = kisi(r.per, DEPT[di][0] === 'Depo Operasyonu' ? 0.2 : 0.5);
-    const yas = Math.max(19, Math.min(62, Math.round(r.per.normal(sv >= 4 ? 43 : 33, 8))));
+    // S26: dönem sonunda (ya da işe girişte, hangisi sonraysa) 65 yaşını geçmez. Eskiden işe girişteki yaş 62 ile sınırlıydı ama
+    // uzun kıdemli kişi dönem sonunda 70'i geçiyordu. Sınır rastgele çekimden sonra uygulanır: diğer değerler kaymaz.
+    const yasTavan = Math.floor((65 * 365.25 - Math.max(0, bit - giris) - 365) / 365);
+    const yas = Math.max(19, Math.min(62, yasTavan, Math.round(r.per.normal(sv >= 4 ? 43 : 33, 8))));
     const dogum = giris - yas * 365 - r.per.int(0, 364);
     const pz = poz.find(x => x.di === di && x.sv === sv);
     // dönem içinde işe giren, bandın işe giriş gününe kadarki Ocak zamlarıyla güncellenmiş hâlinden başlar
@@ -120,7 +124,11 @@ function uret(ctx) {
         let neden = AYRILIS.pick(r.per); if (neden === 'Emeklilik' && yas < 50) neden = 'İstifa'; if (neden === 'Deneme süresinde ayrılış' && g - o.giris > 60) neden = 'İstifa';
         per[o.id - 1][7] = iso(g); per[o.id - 1][8] = neden;
         const gy = g + r.per.int(14, 42);
-        if (gy <= bit) { const n = yeni(o.di, o.sv, gy); yoneticiAta(n); for (const x of kisiler) if (x.yon === o.id && !x.cikis) { x.yon = null; yoneticiAta(x); if (x.yon == null && n.sv > x.sv) { x.yon = n.id; per[x.id - 1][11] = n.id; } } }
+        // S25: ayrılanın ekibi her durumda yeniden atanır. Eskiden yalnız yerine gelen kişi dönem içinde başlıyorsa atanıyordu;
+        // dönemin son haftalarında ayrılan yöneticinin ekibi ayrılmış kişiye bağlı kalıyordu.
+        const n = gy <= bit ? yeni(o.di, o.sv, gy) : null;
+        if (n) yoneticiAta(n);
+        for (const x of kisiler) if (x.yon === o.id && !x.cikis) { x.yon = null; yoneticiAta(x); if (x.yon == null && n && n.sv > x.sv) { x.yon = n.id; per[x.id - 1][11] = n.id; } }
       }
     }
     if (ilerleme && (g - bas) % 60 === 0) ilerleme((g - bas) / (bit - bas + 1) * 0.5);
@@ -223,6 +231,7 @@ export function kontroller(T) {
     for (const [key, v] of m) { const [pid, k] = key.split('|').map(Number); const p = per.get(pid); const yd = gun(p[6]) + (k) * 365; const yas = (yd - gun(p[5])) / 365.25; if (v > izinHakki(Math.max(1, k), yas)) inc(); }
   });
   say({ tr: 'Ayrılış tarihi işe girişten önce', en: 'Left before hired' }, inc => { for (const r of T.personel.satirlar) if (r[7] && r[7] < r[6]) inc(); });
+  say({ tr: 'Aktif çalışanın yöneticisi ayrılmış', en: 'Active employee reports to a manager who has left' }, inc => { for (const r of T.personel.satirlar) { const y = r[11] != null && per.get(r[11]); if (!r[7] && y && y[7]) inc(); } });
   say({ tr: 'Kişi kendisinin yöneticisi', en: 'Employee is their own manager' }, inc => { for (const r of T.personel.satirlar) if (r[11] === r[0]) inc(); });
   say({ tr: 'Devamsızlık çalışma dönemi dışında', en: 'Attendance issue outside employment' }, inc => { for (const r of T.devamsizlik.satirlar) if (!icinde(r[1], r[2], r[2])) inc(); });
   // Aynı kişinin iki izni aynı güne düşmez (tam kopya da çakışmadır)

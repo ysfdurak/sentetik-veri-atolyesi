@@ -18,7 +18,7 @@ export const INTL = { eticaret: eticaretIntl, depo: depoIntl, ik: ikIntl };
 export const bolgeDestekli = sen => !!INTL[sen];
 export const senaryoModul = (sen, bolge) => (bolge === 'intl' && INTL[sen]) || SENARYOLAR[sen] || SENARYOLAR.eticaret;
 export const tanimAl = (sen, bolge) => senaryoModul(sen, bolge).tanim;
-export const SURUM = '0.5.0';
+export const SURUM = '0.5.1';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
 export const TOHUM_UST = 2147483646;
 const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];

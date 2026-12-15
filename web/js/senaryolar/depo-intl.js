@@ -157,8 +157,9 @@ function uret(ctx) {
       VAR.forEach((v, vi) => {
         if (!plan[d.kod][vi]) return;
         const H = havuz[d.kod + vi];
-        // devir: ayrılan yerine yeni alım (birkaç gün sonra başlar); depo kapanacaksa kapanıştan sonra alım yapılmaz
-        for (const p of H.list) if (!p.cikis && r.per.chance(devirGunluk)) { p.cikis = g; per[p.id - 1][9] = iso(g); const gy = g + r.per.int(3, 15); if (gy <= kapanis) H.list.push(yeniPersonel(d, v, gy)); }
+        // devir: ayrılan yerine yeni alım (birkaç gün sonra başlar); depo kapanacaksa kapanıştan sonra alım yapılmaz.
+        // 0.5.1: henüz işe başlamamış kişi ayrılırsa ayrılışı işe giriş günüdür (Türkiye'yle aynı; ayrılış girişten önce yazılmaz)
+        for (const p of H.list) if (!p.cikis && r.per.chance(devirGunluk)) { p.cikis = Math.max(g, p.giris); per[p.id - 1][9] = iso(p.cikis); const gy = g + r.per.int(3, 15); if (gy <= kapanis) H.list.push(yeniPersonel(d, v, gy)); }
         let n = Math.round(gunluk[di] * payOf(d) * c / w * plan[d.kod][vi]);
         if (!n) return;
         const calisan = H.list.filter(p => (!p.cikis || p.cikis > g) && p.giris <= g);

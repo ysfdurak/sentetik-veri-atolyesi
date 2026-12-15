@@ -75,7 +75,7 @@ function ozetMetin(r, lang) {
   return o.join('\n');
 }
 
-const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.5.0' }, {
+const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.5.1' }, {
   instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); bolge: "intl" ile altı ülkede satış yapan kurgusal bir şirketin uluslararası verisini üretir (yerel para birimi + USD, yerel saat ve vardiya, ülkeye göre tatil ve yıllık izin kuralı, İngilizce değerler; üç senaryoda da); isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
 });
 

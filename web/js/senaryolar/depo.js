@@ -142,8 +142,14 @@ function uret(ctx) {
     if (!vPay) return;
     const ihtiyac = Math.max(1, Math.ceil(maxGunluk * pay * vPay / kapasite * 1.4));
     const list = []; const ilk = Math.max(gun(d.acilis), bas - 2000);
-    for (let i = 0; i < ihtiyac + 1; i++) list.push(yeniPersonel(d, v, Math.min(bas - 1, ilk + r.per.int(0, Math.max(1, bas - 1 - ilk)))));
-    havuz[d.kod + v.kod] = { list, amir: yeniPersonel(d, v, Math.min(bas - 1, ilk), 'Vardiya amiri') };
+    // 0.5.1: dönemden önce kapanmış depoda (HDK) işe giriş kapanıştan önce olmalı. 0.5.0'a kadar giriş dönem başına
+    // kadar çekiliyordu; kapanıştan sonraya düşen (kapanış günü ayrılınca isten_cikis < ise_giris) giriş, rastgele sayı
+    // akışı değişmesin diye ek çekiliş yapmadan [ilk, kapanış - 30] aralığına katlanır. Geçerli girişler ve öbür bütün
+    // satırlar aynı kalır (International'da aynı kural: depo-intl.js).
+    const kap = d.kapanis && gun(d.kapanis) < bas ? gun(d.kapanis) : Infinity;
+    const girisDuzelt = x => x < kap ? x : ilk + (x - kap) % Math.max(1, kap - 30 - ilk + 1);
+    for (let i = 0; i < ihtiyac + 1; i++) list.push(yeniPersonel(d, v, girisDuzelt(Math.min(bas - 1, ilk + r.per.int(0, Math.max(1, bas - 1 - ilk))))));
+    havuz[d.kod + v.kod] = { list, amir: yeniPersonel(d, v, girisDuzelt(Math.min(bas - 1, ilk)), 'Vardiya amiri') };
   });
   // HDK kapanınca personelin işten çıkışı
   const gor = T.toplama_gorevi.satirlar, pv = T.personel_vardiya.satirlar, hat = T.toplama_hatasi.satirlar;
@@ -156,8 +162,11 @@ function uret(ctx) {
     for (const d of aciklar) VARDIYALAR.forEach((v, vi) => {
       if (!plan[d.kod][vi]) return; // açılmayan vardiya: kadrosu yok, hacmi açık vardiyalarda
       const H = havuz[d.kod + v.kod];
-      // devir: ayrılan yerine yeni alım (ayrılış bugün, yeni kişi birkaç gün sonra başlar)
-      for (const p of H.list) if (!p.cikis && r.per.chance(devirGunluk)) { p.cikis = g; per[p.id - 1][8] = iso(g); const yeni = yeniPersonel(d, v, g + r.per.int(3, 15)); H.list.push(yeni); }
+      // devir: ayrılan yerine yeni alım (ayrılış bugün, yeni kişi birkaç gün sonra başlar). 0.5.1: henüz işe başlamamış
+      // kişi ayrılırsa ayrılışı işe giriş günüdür (işe başlamadan vazgeçti; hiç görev almaz), ayrılış girişten önce
+      // yazılmaz. Depo dönem içinde kapanıyorsa kapanıştan sonra alım yapılmaz (International'daki kural).
+      const kapanis = d.kapanis ? gun(d.kapanis) : Infinity;
+      for (const p of H.list) if (!p.cikis && r.per.chance(devirGunluk)) { p.cikis = Math.max(g, p.giris); per[p.id - 1][8] = iso(p.cikis); const gy = g + r.per.int(3, 15); if (gy < kapanis) H.list.push(yeniPersonel(d, v, gy)); }
       let n = Math.round(gunluk[di] * (d.pay || 0.17) / toplamPay * plan[d.kod][vi]);
       if (!n) return;
       const calisan = H.list.filter(p => !p.cikis || p.cikis > g).filter(p => p.giris <= g);
@@ -242,6 +251,10 @@ export function kontroller(T) {
   const per = new Map(T.personel.satirlar.map(r => [r[0], r]));
   const gor = new Map(T.toplama_gorevi.satirlar.map(r => [r[0], r]));
   say({ tr: 'Görev bitişi başlangıçtan önce', en: 'Task finished before it started' }, inc => { for (const r of T.toplama_gorevi.satirlar) if (r[9] && r[9] < r[8]) inc(); });
+  // 0.5.1: personel tarihleri (International'daki kontrolün Türkiye karşılığı; kapanış tarihi depo tablosunda yok, sözlükten)
+  say({ tr: 'Personelin ayrılışı işe girişinden önce', en: 'Staff left before being hired' }, inc => { for (const r of T.personel.satirlar) if (r[8] && r[8] < r[7]) inc(); });
+  const kapanis = new Map(DEPOLAR.filter(d => d.kapanis).map(d => [d.kod, d.kapanis]));
+  say({ tr: 'Kapalı depoya kapanış günü ya da sonrasında işe giriş, kapanıştan sonra ayrılış', en: 'Hired by a closed warehouse on or after its closing day, or left after it' }, inc => { for (const r of T.personel.satirlar) { const k = kapanis.get(r[4]); if (k && (r[7] >= k || (r[8] && r[8] > k))) inc(); } });
   say({ tr: 'Görev, personelin işe girişinden önce ya da çıkışından sonra', en: 'Task outside staff employment dates' }, inc => { for (const r of T.toplama_gorevi.satirlar) { const p = per.get(r[3]); const d = r[8].slice(0, 10); if (!p || d < p[7] || (p[8] && d > p[8])) inc(); } });
   say({ tr: 'Görev, personelin kendi deposu ve vardiyası dışında', en: 'Task outside the staff member\'s warehouse or shift' }, inc => { for (const r of T.toplama_gorevi.satirlar) { const p = per.get(r[3]); if (!p || p[4] !== r[1] || p[5] !== r[2]) inc(); } });
   say({ tr: 'Hata kaydı görevden önce', en: 'Error recorded before the task' }, inc => { for (const r of T.toplama_hatasi.satirlar) { const g = gor.get(r[1]); if (!g || !g[9] || r[4] < g[9] || g[3] !== r[3]) inc(); } });

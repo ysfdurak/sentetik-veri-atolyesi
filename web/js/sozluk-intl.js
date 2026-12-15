@@ -53,7 +53,11 @@ export const SEHIR_VARYANT = {
   'Frankfurt am Main': ['Frankfurt', 'Frankfurt a.M.', 'Frankfurt/Main'], 'Hannover': ['Hanover'], 'Münster': ['Munster', 'Muenster'],
   'Saint-Étienne': ['Saint-Etienne', 'St-Etienne', 'St Étienne'], 'Marseille': ['Marseilles'], 'Lyon': ['Lyons'],
   'Sevilla': ['Seville'], 'Málaga': ['Malaga'], 'Córdoba': ['Cordoba'], 'Zaragoza': ['Saragossa'], 'Palma': ['Palma de Mallorca'], 'Las Palmas de Gran Canaria': ['Las Palmas', 'Las Palmas de G.C.'], 'Gijón': ['Gijon'], 'A Coruña': ['La Coruña', 'A Coruna'],
-  'Den Haag': ["'s-Gravenhage", 'The Hague'], "'s-Hertogenbosch": ['Den Bosch', 's-Hertogenbosch']
+  'Den Haag': ["'s-Gravenhage", 'The Hague'], "'s-Hertogenbosch": ['Den Bosch', 's-Hertogenbosch'],
+  // depo ve ofis şehirleri (0.5.0: International depo ve İK)
+  'Edison': ['Edison, NJ', 'Edison Twp'], 'Ontario': ['Ontario, CA'], 'Secaucus': ['Secaucus, NJ'], 'Milton Keynes': ['MK', 'Milton-Keynes'],
+  'Bad Hersfeld': ['Hersfeld', 'Bad-Hersfeld'], 'Saint-Priest': ['St-Priest', 'St Priest'], 'Alcalá de Henares': ['Alcala de Henares', 'Alcalá'], 'Tilburg': ['Tilburg NL'],
+  'London': ['London, UK', 'Greater London'], 'Paris': ['Paris, FR'], 'Berlin': ['Berlin, DE'], 'Madrid': ['Madrid, ES'], 'Amsterdam': ['A\'dam']
 };
 
 // Ad havuzları dil grubuna göre (ABD ve Birleşik Krallık İngilizce havuzu paylaşır). Ad ve soyad ayrı seçilir.
@@ -159,3 +163,83 @@ export const IADE_NEDEN_INTL = {
 };
 // Ücretsiz kargo eşiği ve kargo ücreti (yerel para birimi, dönem başı; fiyat artışıyla güncellenir), kupon üst sınırı
 export const KARGO_UCRET = { USD: { esik: 75, ucret: 6.99, kupon: 25 }, GBP: { esik: 60, ucret: 4.99, kupon: 20 }, EUR: { esik: 70, ucret: 5.99, kupon: 25 } };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Depo operasyonu (International, 0.5.0). Türkiye bölgesinin depo yapısıyla aynı ölçek (dört aktif + bir kapalı depo yerine beş
+// aktif + bir kapalı): ABD'de iki kıyıda iki depo (doğu, batı), Birleşik Krallık ve Almanya'da birer depo, Hollanda'da AB merkezi
+// (TLB: Hollanda, Fransa ve İspanya siparişleri). pay: toplama hacmindeki pay = e-ticaretteki ülke müşteri payı (ABD %40 = doğu %24 +
+// batı %16; TLB %26 = NL %6 + FR %12 + ES %8). Her depoya en az %16 düştüğü için vardiya açma kuralı ve kadro doluluğu hedefi
+// Türkiye bölgesindekiyle aynen işler (Fransa ve İspanya'ya ayrı küçük depo açılsaydı tek toplayıcı yarı boş kalırdı).
+// Kodlar kurgusaldır. Kapalı depo (SCS) Türkiye'deki HDK'nin karşılığıdır: "kapalı depoyu süz" alıştırması için kalır (aktif = 0).
+export const DEPOLAR_INTL = [
+  { kod: 'EDI', ad: 'Edison Fulfillment Center', ulke: 'US', sehir: 'Edison', tz: 'America/New_York', alan: 45000, pay: 0.24, aktif: 1, acilis: '2019-04-01' },
+  { kod: 'ONT', ad: 'Ontario Fulfillment Center', ulke: 'US', sehir: 'Ontario', tz: 'America/Los_Angeles', alan: 38000, pay: 0.16, aktif: 1, acilis: '2021-03-01' },
+  { kod: 'MKY', ad: 'Milton Keynes Distribution Centre', ulke: 'GB', sehir: 'Milton Keynes', tz: 'Europe/London', alan: 26000, pay: 0.18, aktif: 1, acilis: '2018-09-01' },
+  { kod: 'BHF', ad: 'Bad Hersfeld Distribution Centre', ulke: 'DE', sehir: 'Bad Hersfeld', tz: 'Europe/Berlin', alan: 24000, pay: 0.16, aktif: 1, acilis: '2020-06-01' },
+  { kod: 'TLB', ad: 'Tilburg European Distribution Centre', ulke: 'NL', sehir: 'Tilburg', tz: 'Europe/Amsterdam', alan: 36000, pay: 0.26, aktif: 1, acilis: '2021-09-01', hizmet: ['NL', 'FR', 'ES'] },
+  { kod: 'SCS', ad: 'Secaucus Legacy Warehouse', ulke: 'US', sehir: 'Secaucus', tz: 'America/New_York', alan: 15000, pay: 0, aktif: 0, acilis: '2016-02-01', kapanis: '2024-12-31' }
+];
+// E-ticarette siparişin çıktığı ülke (kargoya veriliş günü bu ülkenin takvimine göre): Fransa ve İspanya siparişleri TLB'den
+export const CIKIS_ULKE = { US: 'US', GB: 'GB', DE: 'DE', NL: 'NL', FR: 'NL', ES: 'NL' };
+// Vardiyalar (kod İngilizce; Türkiye bölgesindeki Sabah/Akşam/Gece ile aynı sıra ve hız çarpanı). Vardiya 8 saattir, 30 dakika mola
+// (net 7,5 saat). Başlangıç saatleri ülkeye göre (yerel saat): Hollanda'da 7-15 / 15-23 / 23-07, diğerlerinde 6-14 / 14-22 / 22-06
+// (Fransa ve İspanya ileride depo eklenirse diye tanımlı). Bunlar şirketin vardiya düzenidir (yasal kural değildir). Gece vardiyası gece yarısını geçer;
+// gece yarısından sonraki görevlerin tarihi ertesi gündür, vardiyanın iş günü başladığı gündür.
+export const VARDIYALAR_INTL = [{ kod: 'Morning', verim: 1.0 }, { kod: 'Evening', verim: 0.97 }, { kod: 'Night', verim: 0.9 }];
+export const VARDIYA_SAAT = { US: [6, 14, 22], GB: [6, 14, 22], DE: [6, 14, 22], FR: [5, 13, 21], ES: [6, 14, 22], NL: [7, 15, 23] };
+// Pazar günü depo kapalı: Almanya'da pazar ve resmî tatilde çalıştırma yasağı (Arbeitszeitgesetz §9; istisnalar depoları genelde
+// kapsamaz). Fransa'daki pazar dinlenmesi ilkesi (Code du travail L3132-3) Fransa'da depo olmadığı için veride görünmez, tanımlı kalır.
+// Diğer ülkelerde pazar hacmi yarıdır (Türkiye'deki gibi).
+// Ulusal resmî tatilde bütün depolar kapalıdır (şirket politikası; sadeleştirme).
+export const PAZAR_KAPALI = { DE: true, FR: true };
+export const GOREV_DURUM = { tamam: 'COMPLETED', eksik: 'SHORT', iptal: 'CANCELLED' };
+export const HATA_TURU_INTL = [['Wrong item', 0.35], ['Short pick', 0.3], ['Over pick', 0.1], ['Damaged item', 0.1], ['Picked from wrong location', 0.15]];
+export const TESPIT_INTL = { paket: 'Packing check', sikayet: 'Customer complaint' };
+export const ROL_INTL = { toplayici: 'Picker', amir: 'Shift supervisor' };
+// Kirli sürümde depo koduna yetim kayıt: gerçek koda benzeyen ama tabloda olmayan kodlar
+export const YETIM_DEPO_INTL = ['RNO', 'DFW', 'CVG', 'BRU', 'MXP', 'WRO', 'LNZ', 'DUB'];
+
+// ---------------------------------------------------------------------------------------------------------------------
+// İK (International, 0.5.0)
+// Departmanlar Türkiye bölgesiyle aynı sıra, pay ve devir çarpanıyla (İngilizce ad, CC- maliyet merkezi).
+export const DEPT_INTL = [
+  ['Warehouse Operations', 'CC-100', 0.34, 1.6], ['Logistics', 'CC-110', 0.1, 1.0], ['Sales', 'CC-200', 0.14, 1.0], ['Customer Service', 'CC-210', 0.14, 1.6],
+  ['Finance', 'CC-300', 0.06, 0.7], ['Human Resources', 'CC-310', 0.04, 0.7], ['IT', 'CC-320', 0.08, 0.7], ['Procurement', 'CC-330', 0.05, 0.7], ['Marketing', 'CC-400', 0.05, 0.7]
+];
+export const SEVIYE_INTL = [[1, 'Associate', 0.42], [2, 'Specialist', 0.33], [3, 'Senior Specialist', 0.15], [4, 'Manager', 0.08], [5, 'Director', 0.02]];
+export const UNVAN_DEPO_INTL = { 1: 'Warehouse Associate', 2: 'Team Lead', 3: 'Shift Supervisor', 4: 'Warehouse Manager', 5: 'Director of Operations' };
+// Çalışanların ülkesi: depo ve lojistik depoların hacim payıyla (depo senaryosundaki ülkelerde, depo şehrinde: ABD %40, GB %18,
+// DE %16, NL %26); satış ve müşteri hizmetleri satış payıyla (ülkenin ofis şehrinde); merkez işlevleri (finans, İK, BT, satın alma,
+// pazarlama) ABD, Birleşik Krallık ve Hollanda'daki (AB merkezi) ofislerde.
+export const ULKE_PAY_DEPO = { US: 0.4, GB: 0.18, DE: 0.16, NL: 0.26 };
+export const ULKE_PAY_SATIS = { US: 0.4, GB: 0.18, DE: 0.16, FR: 0.12, ES: 0.08, NL: 0.06 };
+export const ULKE_PAY_MERKEZ = { US: 0.55, GB: 0.2, NL: 0.25 };
+export const OFIS_SEHRI = { US: 'New York', GB: 'London', DE: 'Berlin', FR: 'Paris', ES: 'Madrid', NL: 'Amsterdam' };
+// Yıllık izin kuralı (5 günlük çalışma haftası, iş günü). Yasal asgari yasa metnindeki birimden 5 günlük haftaya çevrilmiştir:
+// - DE: Bundesurlaubsgesetz §3: yılda 24 Werktage (pazartesi-cumartesi) = 5 günlük haftada 20 iş günü.
+// - FR: Code du travail L3141-3: ayda 2,5 jours ouvrables = yılda 30 = 5 hafta = 25 iş günü.
+// - GB: Working Time Regulations 1998, reg. 13 ve 13A: 5,6 hafta = 28 gün, üst sınır 28; resmî tatiller (bank holidays) bu 28 güne
+//   sayılabilir. Şirket bunu kullanır: 28 = 8 resmî tatil (İngiltere ve Galler) + 20 kullanılabilir iş günü.
+// - NL: Burgerlijk Wetboek art. 7:634: yılda haftalık çalışma süresinin 4 katı = 20 iş günü.
+// - ES: Estatuto de los Trabajadores art. 38: 30 takvim günü ≈ 22 iş günü; şirket iş günü olarak sayar.
+// - US: federal yasada ücretli yıllık izin zorunluluğu yoktur (FLSA); şirket politikası 15 iş günü (eyalet kuralları modellenmez).
+// Şirket hakkı = yasal asgari (US hariç); kıdeme göre artış yok; izin yılı takvim yılıdır, yıl içinde giren ya da ayrılan için
+// çalıştığı günlerle orantılıdır (yuvarlanır); devreden izin modellenmez.
+export const IZIN_KURALI = {
+  US: { yasal: null, resmiDahil: 0, hak: 15, tur: 'Company policy', dayanak: 'No statutory paid leave in US federal law (FLSA); company policy of 15 working days' },
+  GB: { yasal: 28, resmiDahil: 1, hak: 20, tur: 'Statutory minimum', dayanak: 'Working Time Regulations 1998, reg. 13 and 13A: 5.6 weeks (28 days, capped); the 8 bank holidays count toward it, leaving 20 bookable days' },
+  DE: { yasal: 20, resmiDahil: 0, hak: 20, tur: 'Statutory minimum', dayanak: 'Bundesurlaubsgesetz s. 3: 24 working days on a six-day week = 20 on a five-day week' },
+  FR: { yasal: 25, resmiDahil: 0, hak: 25, tur: 'Statutory minimum', dayanak: 'Code du travail L3141-3: 2.5 days (jours ouvrables) per month = 30 a year = 25 working days on a five-day week' },
+  ES: { yasal: 22, resmiDahil: 0, hak: 22, tur: 'Statutory minimum', dayanak: 'Estatuto de los Trabajadores art. 38: 30 calendar days = about 22 working days' },
+  NL: { yasal: 20, resmiDahil: 0, hak: 20, tur: 'Statutory minimum', dayanak: 'Burgerlijk Wetboek art. 7:634: four times the weekly working time = 20 days on a five-day week' }
+};
+// Temsilî yıllık brüt ücret tabanı (yerel para birimi, dönem başı, 1. seviye "Associate"). Gerçek piyasa verisi değildir; yalnız
+// ülkeler ve seviyeler arası oranı göstermek içindir (seviye çarpanları Türkiye bölgesiyle aynı: 1; 1,35; 1,8; 2,6; 4). Bant alt
+// sınırı tabanın %85'i, depo 1. seviyede taban ayrıca × 0,85. En düşük bant bilinçli olarak yüksek tutuldu; asgari ücret verisi
+// kaynak olarak kullanılmadı, kurumda kullanılacaksa ülkenin güncel asgari ücretiyle karşılaştırılmalıdır.
+export const UCRET_TABAN = { US: 50000, GB: 36000, DE: 44000, FR: 32000, ES: 26000, NL: 44000 };
+export const AYRILIS_INTL = [['Resignation', 0.62], ['Dismissal', 0.15], ['Retirement', 0.06], ['Left during probation', 0.12], ['End of contract', 0.05]];
+export const EGITIM_INTL = [['Secondary education', 0.3], ['Vocational qualification', 0.25], ['Bachelor\'s degree', 0.33], ['Master\'s degree', 0.11], ['Doctorate', 0.01]];
+export const IZIN_TUR_INTL = { yillik: 'Annual leave', diger: [['Sick leave', 0.7], ['Compassionate leave', 0.25], ['Unpaid leave', 0.05]] };
+export const ONAY_INTL = { evet: 'Approved', hayir: 'Rejected' };
+export const DEVAMSIZLIK_INTL = { gec: 'Late arrival', yok: 'Unexcused absence' };

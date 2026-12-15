@@ -75,6 +75,15 @@ Kullanıcı kararı: Türkçe ve İngilizce sürüm ayrı; İngilizce sürüm T�
 - **Kirli türler:** `TURLER_INTL` (13). Satırın ülkesi **temiz satırdan** okunur: aynı satırın `ulke_kodu` hücresi daha önce yetim kayıtla bozulmuş olabilir (testte yakalanan hata). Ondalık hatası hiçbir CSV geleneğinde düz sayı gibi okunmaz (binlik ayırıcı yoksa para kodu eklenir); kurda dört ondalık korunur.
 - **Arayüz:** "Veri bölgesi" seçimi; destekli olmayan senaryoda International düğmesi kapalı ve nedeni yazılı. Varsayılan arayüz dilini izler (İngilizce → International ve İngilizce sütunlar); elle seçildiyse ya da ayarlar geri yüklendiyse dil düğmesi değiştirmez.
 
+### 4.3.2 International depo ve İK (0.5.0)
+Aynı yöntem: ayrı modül (`senaryolar/depo-intl.js`, `ik-intl.js`, ortak parçalar `intl-ortak.js`), ayrı alt tohum (`'depo:intl'`, `'ik:intl'`); Türkiye anlık görüntü testi değişmeden geçer.
+- **Depo ağı, karar ve neden:** beş aktif depo (EDI, ONT: ABD doğu ve batı; MKY: Birleşik Krallık; BHF: Almanya; TLB: Hollanda'da AB merkezi, Fransa ve İspanya siparişleri de) + kapalı SCS (HDK'nin karşılığı). İlk tasarım her ülkeye bir depo (yedi depo) idi; ölçünce kadro doluluğu %55-61'de kaldı (tohum 3'te %55,2): İspanya (%8) ve Hollanda (%6) depolarına günde ~150-200 satır düşüyor, tek toplayıcı yarı boş kalıyordu. Türkiye'deki doluluk hedefi "aynen" uygulanacağı için ağ küçültüldü; her depoya en az %16 düşer (Türkiye'de de en küçük pay %16). Doluluk şimdi Küçük %62-69, Orta %64-70. **Bu yapı uygun değil, şöyle uygulanır:** küçük ülkeye ayrı depo eklenecekse vardiya kuralına "yarım vardiya (4 saat)" seçeneği de eklenmeli; yoksa doğrulama uyarı verir. E-ticaret International'da kargoya veriliş günü artık çıkış deposunun ülkesine göre (`CIKIS_ULKE`: FR, ES → NL); metinler aynı ağı anlatır.
+- **Vardiya ve yerel saat:** vardiya kuralı Türkiye'deki `vardiyaPlani()` ile aynı fonksiyon; depoya pay yerine açık günlerdeki ortalama hacmi verilir (Almanya'da pazar kapalı olduğu için açık gün hacmi daha yüksek). Saatler ülkeye göre (`VARDIYA_SAAT`; NL 07/15/23, diğerleri 06/14/22), `vardiya_tanimi` tablosunda. Gece vardiyası gece yarısını geçer: görev tarihi ertesi gün, `personel_vardiya` başladığı gün; kontrollerde "iş günü" `isGunuOf()` ile bulunur. Vardiya bittikten sonra görev başlamaz.
+- **Tatil:** depo, ülkesinin ulusal resmî tatilinde kapalıdır (hacim kaybolur, başka depoya kaymaz); Almanya'da pazar da (ArbZG §9). Bilinen sınır: ABD'de 4 Temmuz cumartesiye denk gelince cuma "observed" günü modellenmez.
+- **İK izin kuralı:** `IZIN_KURALI` (sozluk-intl.js) ve `izin_kurali` tablosu: yasal asgari 5 günlük haftada iş günü ve dayanağı. ABD'de yasal asgari yok → 15 gün **şirket politikası** (veride `Company policy`). Birleşik Krallık 28 günün 8'i resmî tatil (şirket sayar) → kullanılabilir 20. Kıdem artışı yok; izin yılı takvim yılı, orantılı (`yillikHak()`; kontrol ve test aynı formülü bağımsız yazar). Türk İş Kanunu kuralları (md. 53, 50 yaş) bu modülde hiç yok.
+- **Ücret:** yıllık brüt, yerel para, temsilî; ülke tabanı × seviye çarpanı (Türkiye ile aynı). Bant pozisyon × ülke × yıl. Zam şirket politikası (%3,5); kişisel zam ortalamanın %30-170'i (Türkiye'deki ±%15 dağılım %3,5'luk zamda kimseyi bant dışına çıkarmazdı). Asgari ücret verisi kaynak olarak kullanılmadı; en düşük bant bilinçli olarak yüksek tutuldu (**burada bir test daha yapalım:** kurumda kullanılacaksa güncel asgari ücretlerle karşılaştırma).
+- **Kirli sürüm:** aynı 13 tür. Ondalık hatası artık yalnız para sütunlarında (0.4.0'da e-ticarette indirim oranı "0,15 EUR", kg "12,50 USD" yazılabiliyordu). Depo kodu yetim kaydı International'da Türkiye'yi andırmayan kodlarla (`YETIM_DEPO_INTL`).
+
 ### 4.4 Kirli sürüm (`kirlet.js`)
 Temiz tabloların kopyasında seçilen hücreler bozulur ve her biri anahtara yazılır: `satir` (dosyadaki satır no: başlık 1. satır olduğu için dizi indeksi + 2), tablo, birincil anahtar, sütun, tür, temiz ve kirli değer. Yinelenen satırlar ve yetim kayıtlar satır ekler, anahtarda satır olarak durur. `anahtarUygula` anahtarı tersten uygular; testte 3 senaryo × 3 düzeyde veri temiz sürüme **birebir** döner. Anahtar en çok 200.000 kayıt tutar: `beklenenHata()` üretimden önce beklenen sayıyı hesaplar, sınırı aşıyorsa bütün oranlar **aynı katsayıyla** düşürülür (yoksa sınır ilk tablolarda dolar, son tablolar hiç kirlenmezdi); katsayı sözlüğe yazılır. Yetim kayıt anahtarı hedef tablodaki en büyük anahtarın biraz üstüdür (silinmiş ya da henüz aktarılmamış kayıt gibi; eskiden 9 haneli rastgele sayıydı ve uzunluğundan fark ediliyordu); hedef tablonun kirli sürümündeki değerlerle çakışmaz. Bozuk karakter (`Gümüşhane → GÃ¼mÃ¼ÅŸhane`) gerçek hayattaki UTF-8'in cp1252 diye okunması hatasının aynısıdır.
 
@@ -101,12 +110,13 @@ Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varl
 
 ## 7. Testler
 
-`cd mcp && npm test` → 53 test, ~45 sn. Arayüz: `python3 tests/arayuz_test.py` (Playwright, Chromium; CI'da ayrı iş).
+`cd mcp && npm test` → 65 test, ~60 sn. Arayüz: `python3 tests/arayuz_test.py` (Playwright, Chromium; CI'da ayrı iş).
 
 | Test | Ne kanıtlar |
 |---|---|
 | Tekrar üretilebilirlik | Aynı tarif = aynı SHA-256; farklı tohum farklı; ayar alt tohumu korur |
 | Veri bölgesi (`uluslararasi.test.mjs`) | Türkiye bölgesi 0.3.0 anlık görüntüsüyle aynı; International'da Türkçeye özgü harf (ğ ı İ ş), il adı, TL yok; USD = yerel × ayın kuru testte yeniden hesaplanır; yeni kirli türler bağımsız ayrıştırıcıyla temiz değere döner; SQL SQLite'a yüklenir ve kurla USD SQL'de de tutar |
+| International depo ve İK (`uluslararasi-depo-ik.test.mjs`) | Tatil günleri testte elle (Paskalya tarihleri yazılı) hesaplanır: tatilde ve Almanya'da pazar görev yok; görev saatleri ülkenin vardiya penceresinde; doluluk veriden bağımsız hesaplanıp %55-85'te (6 üretim); izin kuralı tablosu ülke kuralına eşit, kullanım orantılı hakkı aşmaz, iş günü sayısı ülkenin takvimiyle, çakışma yok; USD ücret kurla yeniden hesaplanır; kirli anahtar bağımsız ayrıştırıcıyla temiz değere döner; SQL SQLite'a yüklenir |
 | 3 senaryo × 50 tohum | Hiçbir kontrolde ihlal yok (150 üretim) |
 | Gerçekçilik | Hedefler toleransta, Kasım > ortalama×1,2, Ocak < ortalama, bayram < bayram öncesi×0,75, Efsane Cuma > Kasım günü×2, İstanbul payı nüfusa ±1,5 puan |
 | Takvim | Efsane Cuma 2025/2026, bayram günleri, 29 Ekim ve bayram iş gününden düşülür, 2019 reddedilir, geçersiz tarih varsayılana düşer |
@@ -155,9 +165,10 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 - En kısa dönem: e-ticaret 1 ay, depo 1 hafta, İK 3 ay (`tanim.enKisa`, `tarifSorunlari` → `donemKisa`). Dönem sonu "verinin çekildiği gün"dür; gelecek tarih serbest. **Şöyle daha iyi olur:** eğitimde gerçekçilik istenirse ayrı "veri tarihi" alanı (seçenek C): dönem gelecekte olabilir, veri tarihinden sonraki siparişler "Hazırlanıyor".
 - Konum il düzeyinde; **ilçe yok** (kapsam belgesinde il+ilçe yazıyordu, düzeltildi). İlçe eklemek için TÜİK ilçe nüfusu gerekir. **Şöyle daha iyi olur:** önce yalnız büyük 5 ilin ilçeleri.
 - Tarayıcıda 1,2 milyon satır sınırı (bellek); daha büyüğü MCP ile.
-- Senaryolar birbirinden bağımsız üretilir: sipariş numarası e-ticaret ve depoda aynı biçimde (SP2026-0000001) ama aynı numara iki senaryoda aynı siparişi göstermez.
+- Senaryolar birbirinden bağımsız üretilir: sipariş numarası e-ticaret ve depoda aynı biçimde (Türkiye SP2026-0000001, International US-2026-0000001) ama aynı numara iki senaryoda aynı siparişi göstermez.
 - Veri değerleri (durum, kanal, il) İngilizce sütun adlarında da Türkçe kalır; çevrilip çevrilmeyeceği ürün kararı bekliyor. Depo görev durumları ASCII büyük harftir (TAMAMLANDI); Sorgu Haritası örnek sorgusu buna bağlı.
-- **International yalnız e-ticarette (0.4.0).** Depo ve İK için International kalan iş: depoda ülke depoları, vardiya ve tatil; İK'da ülkeye göre izin hakkı ve ücret kuralları (Türk İş Kanunu kuralları International'da uygulanmaz, sözlükte yazılacak). Bu senaryolarda bölge seçimi kapalı.
+- **International (0.5.0) üç senaryoda.** Sınırlar: bölgesel tatiller, hafta sonuna denk gelen tatilin kaydırılması ("observed"), devreden izin, eyalet izin kuralları ve ülkeye göre hastalık izni ücreti modellenmez; kurlar ve ücretler kurgusaldır.
+- **Türkiye bölgesinde bilinen hata (0.5.0'da bulundu, düzeltilmedi):** kapalı depo HDK'nin eski personelinin bir kısmının işe girişi kapanıştan (2024-12-31) sonra (varsayılan Küçük'te 34 kişiden 2'si, `isten_cikis < ise_giris`). Düzeltmek Türkiye verisini değiştirir (anlık görüntü testi); karar bekliyor. International'da aynı kural düzgün ve kontrolle korunur ("Personelin ayrılışı işe girişinden önce").
 - Ayarlar yalnız bu tarayıcıda (localStorage) saklanır; başka cihaza tarif dosyasıyla taşınır.
 - Senaryo eklemek kolay ama elle; "kendi şemanı tanımla" yok (bilinçli: tutarlılık kuralları senaryoya özgü).
 - Sonraki: Kesit SQL'e "bu setle çalış" bağlantısı, Power BI şablonu (.pbit) ile birlikte paket.
@@ -203,6 +214,7 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 
 ## 13. Değişiklik günlüğü
 
+- **2026-12-15 · 0.5.0:** International depo (beş depo + kapalı depo, yerel saat ve vardiya, ülke tatili, Almanya'da pazar kapalı, İngilizce durum kodları) ve International İK (ülkeye göre yıllık izin kuralı ve dayanağı, yerel parada yıllık ücret bandı, şirket geneli zam, USD karşılığı). Bölge seçimi üç senaryoda açık. E-ticaret International'da çıkış deposu ülkesi ve ondalık hatası yalnız para sütunlarında. Türkiye bölgesi bayt bayt aynı.
 - **2026-12-15 · 0.4.0:** Veri bölgesi: International e-ticaret (altı ülke, yerel para + USD ve kur tablosu, ülkeye göre ad/şehir/tatil/kargo/iade, İngilizce sabit listeler, 5 yeni kirli tür). Türkiye bölgesi aynı tohumla 0.3.0 ile bayt bayt aynı. Depo ve İK için International kalan iş.
 
 - **2026-12-14 · 0.3.0:** Çok gözlü taramadan kalan maddeler: ad havuzu, benzersiz ürün adı, türe göre desi, kayıtta 18 yaş, iade nedenleri, ayrılan yöneticinin ekibi, 65 yaş sınırı, azalan adet dağılımı, ortak sipariş numarası biçimi, inandırıcı yetim anahtar, her sütuna açıklama, İngilizce dosya adları, onay kutusu boyu, ilişki şemasında Sığdır, paketleme yüzdesi, ayarların hatırlanması.

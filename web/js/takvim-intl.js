@@ -68,3 +68,12 @@ export function talepIntl(g, guc = 1) {
   if (b.yilbasi) f *= M.yilbasi; if (b.ocakIndirim) f *= M.ocakIndirim; if (b.okul) f *= M.okul;
   return Math.max(0.05, 1 + guc * (f - 1));
 }
+
+// İş günü (İK: izin ve devamsızlık): pazartesi-cuma ve ülkenin ulusal resmî tatili değil. 0.5.0.
+export const calismaGunuMu = (ulke, g) => haftaGunu(g) < 5 && !tatilMi(ulke, g);
+// a..b arasındaki iş günü sayısı (iki uç dahil)
+export function calismaGunuSay(ulke, a, b) { let n = 0; for (let g = a; g <= b; g++) if (calismaGunuMu(ulke, g)) n++; return n; }
+// g'den sonraki n'inci iş günü (g iş günüyse n gün izin g + calismaGunuEkle(ulke, g, n - 1) ile biter)
+export function calismaGunuEkle(ulke, g, n) { let x = g, k = 0; while (k < n) { x++; if (calismaGunuMu(ulke, x)) k++; } return x; }
+// Bir yılda hafta içine düşen ulusal resmî tatil sayısı
+export function tatilSay(ulke, y) { let n = 0; for (let g = Date.UTC(y, 0, 1) / 86400000, son = Date.UTC(y, 11, 31) / 86400000; g <= son; g++) if (haftaGunu(g) < 5 && tatilMi(ulke, g)) n++; return n; }

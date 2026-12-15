@@ -47,7 +47,7 @@ function cizForm() {
   $('bicimler').innerHTML = [['csv', 'CSV'], ['xlsx', 'Excel'], ['sql', 'SQL'], ['json', 'JSON']].map(([v, l]) => `<label><input type="checkbox" data-bicim="${v}"${S.bicim.has(v) ? ' checked' : ''}> ${l}</label>`).join('');
   $('diyalektler').hidden = !S.bicim.has('sql');
   $('diyalektler').innerHTML = `<span class="muted fs13">${esc(L('ay.diyalekt'))}:</span> ` + DIYALEKTLER.map(d => `<label><input type="checkbox" data-diy="${d}"${S.diy.has(d) ? ' checked' : ''}> ${esc(L('d.' + d))}</label>`).join('');
-  $('ozelAyar').innerHTML = tn.ayarlar.map(a => `<label><span>${esc(a[S.lang])}</span><span class="birim"><input type="number" data-ayar="${esc(a.id)}" min="${a.min}" max="${a.max}" step="${a.tur === 'tl' ? 1000 : 1}" value="${esc(S.ayar[a.id] ?? a.varsayilan)}" inputmode="decimal"><i>${a.tur === 'yuzde' ? '%' : a.tur === 'binde' ? '‰' : a.tur === 'tl' ? 'TL' : ''}</i></span></label>`).join('');
+  $('ozelAyar').innerHTML = tn.ayarlar.map(a => `<label><span>${esc(a[S.lang])}</span><span class="birim"><input type="number" data-ayar="${esc(a.id)}" min="${a.min}" max="${a.max}" step="${a.adim || (a.tur === 'tl' ? 1000 : 1)}" value="${esc(S.ayar[a.id] ?? a.varsayilan)}" inputmode="decimal"><i>${a.tur === 'yuzde' ? '%' : a.tur === 'binde' ? '‰' : a.tur === 'tl' ? 'TL' : ''}</i></span></label>`).join('');
   if (!$('bas').value) donemYaz();
   $('donemNot').hidden = !tn.donemBoyut;
   if (!$('tohum').value) $('tohum').value = 2026;
@@ -267,7 +267,7 @@ function egilim() {
   s += `<polyline class="cizgi" points="${e.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}"/>`;
   const sik = Math.ceil(e.length / 12);
   e.forEach((p, i) => { s += `<circle class="nk" cx="${x(i)}" cy="${y(p[1])}" r="${eg.gunluk && e.length > 40 ? 2 : 3}"><title>${esc(p[0])}: ${sayi(p[1])}</title></circle>`; if (e.length <= 14 || i % sik === 0) s += `<text class="eks" x="${x(i)}" y="${H - P.b + 16}" text-anchor="middle">${esc(etiket(p[0]))}</text>`; });
-  const sen = S.ozet.tarif.senaryo, not = eg.gunluk ? 'eg.notGun' : sen !== 'ik' && S.ozet.tarif.mevsim === 0 ? 'eg.notDuz' : sen === 'eticaret' ? (S.ozet.tarif.bolge === 'intl' ? 'eg.not.intl' : 'eg.not') : 'eg.not.' + sen;
+  const sen = S.ozet.tarif.senaryo, not = eg.gunluk ? (S.ozet.tarif.bolge === 'intl' ? 'eg.notGun.intl' : 'eg.notGun') : sen !== 'ik' && S.ozet.tarif.mevsim === 0 ? 'eg.notDuz' : sen === 'eticaret' ? (S.ozet.tarif.bolge === 'intl' ? 'eg.not.intl' : 'eg.not') : 'eg.not.' + sen + (S.ozet.tarif.bolge === 'intl' ? '.intl' : '');
   // S69: grafiğin değerleri klavye ve ekran okuyucu için tablo olarak da var
   const tablo = `<details class="egtablo"><summary>${esc(L('eg.tablo'))}</summary><div class="tablo dar" tabindex="0"><table><thead><tr><th>${esc(L('eg.donem'))}</th><th>${esc(olcu)}</th></tr></thead><tbody>${e.map(p => `<tr><td>${esc(p[0])}</td><td class="say">${sayi(p[1])}</td></tr>`).join('')}</tbody></table></div></details>`;
   return `<h3 class="fs16">${esc(baslik)}</h3><div class="egbox">${s}</svg></div><p class="muted fs13">${esc(L(not))}</p>${tablo}`;

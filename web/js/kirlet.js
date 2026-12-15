@@ -4,7 +4,7 @@
 // (hücre temiz değere döner, kopya satırlar silinir) veri birebir temiz sürüme döner. Bu bir testle doğrulanır.
 
 import { notYaz } from './i18n.js';
-import { ULKE, SEHIR_VARYANT, SEMBOL, PARA_BIRIMLERI } from './sozluk-intl.js';
+import { ULKE, SEHIR_VARYANT, SEMBOL, PARA_BIRIMLERI, YETIM_DEPO_INTL } from './sozluk-intl.js';
 
 // Türkiye bölgesinin hata türleri (sıra rastgele akışı belirler; değiştirilmez)
 export const TURLER = ['yinelenen', 'yakinKopya', 'bosluk', 'buyukKucuk', 'karakter', 'ilYazim', 'tarihBicimi', 'sayiMetin', 'eksik', 'aykiri', 'yetim', 'tarihMantik'];
@@ -38,7 +38,9 @@ function uygun(tur, c, t) {
     case 'aksan': return c.tur === 'text' && !c.fk && !/e_posta|_no$|_kodu$|para_birimi/.test(c.ad);
     case 'sehirYazim': return c.tur === 'text' && SEHIR_SUTUN.test(c.ad);
     case 'tarihGunAy': return (c.tur === 'date' || c.tur === 'datetime') && !c.sonra && t.sutunlar.some(x => x.ad === 'ulke_kodu'); // yerel biçim satırın ülkesinden
-    case 'ondalik': return c.tur === 'dec' || c.tur === 'kur';
+    // yalnız para sütunları (para birimli tabloda tutar ya da _usd) ve kur: oran, puan ve kg gibi birimsiz sayılara para birimi
+    // eklenmesin (0.5.0; eskiden "0,15 EUR" indirim oranı, "12,50 USD" kg yazılabiliyordu)
+    case 'ondalik': return c.tur === 'kur' || (c.tur === 'dec' && !/oran/.test(c.ad) && (/_usd$/.test(c.ad) || t.sutunlar.some(x => x.ad === 'para_birimi')));
     case 'paraBirimi': return c.tur === 'text' && c.ad === 'para_birimi' && t.ad !== 'ulke';
     case 'bosluk': case 'buyukKucuk': return c.tur === 'text' && !c.fk && !/(_no|_kodu|^lokasyon$|^sicil_no$)$/.test(c.ad);
     case 'karakter': return c.tur === 'text' && !c.fk && !/e_posta|_no$|_kodu$/.test(c.ad);
@@ -82,7 +84,7 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
     }
     const { kume, max } = yetimKume.get(k);
     if (typeof v === 'number') { let x = max + r.int(1, Math.max(5, Math.round(max * 0.02))); while (kume.has(x)) x++; return x; }
-    const adaylar = (String(v).length === 2 ? YETIM_ULKE : YETIM_KOD).filter(x => !kume.has(x));
+    const adaylar = (String(v).length === 2 ? YETIM_ULKE : intl ? YETIM_DEPO_INTL : YETIM_KOD).filter(x => !kume.has(x));
     return adaylar.length ? r.pick(adaylar) : `X${r.int(100, 999)}`;
   };
   for (const t of tablolar) {

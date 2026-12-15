@@ -48,16 +48,20 @@ test('Türkiye bölgesi: aynı tohumla 0.3.0 ile bayt bayt aynı veri (temiz, ki
   }
 });
 
-test('tarif: bölge doğrulaması; International yalnız e-ticarette; bölgenin hata türleri', () => {
+test('tarif: bölge doğrulaması; International üç senaryoda (0.5.0); bölgenin hata türleri', () => {
   const kod = t => tarifSorunlari(t).map(p => p.kod);
   assert.deepEqual(kod({ ...INTL }), []);
-  assert.deepEqual(kod({ senaryo: 'depo', bolge: 'intl' }), ['bolgeSenaryo']);
-  assert.deepEqual(kod({ senaryo: 'ik', bolge: 'intl' }), ['bolgeSenaryo']);
+  assert.deepEqual(kod({ senaryo: 'depo', bolge: 'intl' }), []);
+  assert.deepEqual(kod({ senaryo: 'ik', bolge: 'intl' }), []);
+  assert.deepEqual(kod({ senaryo: 'ik', bolge: 'intl', ayar: { taban: 30000 } }), [], 'Türkiye ayarı International İK\'da yok sayılır (tanımsız ayar)');
   assert.deepEqual(kod({ senaryo: 'eticaret', bolge: 'mars' }), ['bolge']);
   assert.deepEqual(kod({ ...INTL, kirlilik: { duzey: 'orta', turler: ['ilYazim'] } }), ['tur'], 'Türkiye türü International\'da yok');
   assert.deepEqual(kod({ senaryo: 'eticaret', kirlilik: { duzey: 'orta', turler: ['paraBirimi'] } }), ['tur']);
   assert.equal(tarifDuzelt({ senaryo: 'eticaret' }).bolge, 'tr');
-  assert.equal(tarifDuzelt({ senaryo: 'depo', bolge: 'intl' }).bolge, 'tr', 'MCP eksik alan doldurma: desteklenmeyen senaryo Türkiye');
+  assert.equal(tarifDuzelt({ senaryo: 'depo', bolge: 'intl' }).bolge, 'intl');
+  assert.equal(tarifDuzelt({ senaryo: 'ik', bolge: 'intl' }).bolge, 'intl');
+  assert.equal(tarifDuzelt({ senaryo: 'ik', bolge: 'intl' }).ayar.zam, 3.5, 'International İK zammı şirket politikası %3,5');
+  assert.equal(tarifDuzelt({ senaryo: 'ik' }).ayar.zam, 35, 'Türkiye İK zammı değişmedi');
   // varsayılan fiyat artışı bölgeye göre (Türkiye %30, International %3)
   assert.equal(tarifDuzelt({ senaryo: 'eticaret' }).ayar.enflasyon, 30);
   assert.equal(tarifDuzelt(INTL).ayar.enflasyon, 3);

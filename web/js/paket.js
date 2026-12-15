@@ -101,7 +101,10 @@ export function sozlukMd(sonuc, { bic, diy, dil, lang = dil, notlar = [] }) {
     }
     A.push('');
   }
-  if (intl) A.push(`## ${L('pk.gercekcilik')}`, '', ...metin(tanim.gerekce, lang).map(g => `- ${md(g)}`), `- ${L('pk.takvimIntl')}`, `- ${md(metin(MEVSIM_INTL.ayNeden, lang))}.`, `- ${L('pk.nufusIntl')}`, '');
+  if (intl) {
+    const sen = tarif.senaryo, ek = sen === 'ik' ? [L('pk.takvimIntlIk'), L('pk.sehirIntl')] : sen === 'depo' ? [L('pk.takvimIntlDepo'), `${md(metin(MEVSIM_INTL.ayNeden, lang))}.`, L('pk.sehirIntl')] : [L('pk.takvimIntl'), `${md(metin(MEVSIM_INTL.ayNeden, lang))}.`, L('pk.nufusIntl')];
+    A.push(`## ${L('pk.gercekcilik')}`, '', ...metin(tanim.gerekce, lang).map(g => `- ${md(g)}`), ...ek.map(x => `- ${x}`), '');
+  }
   else A.push(`## ${L('pk.gercekcilik')}`, '', ...metin(tanim.gerekce, lang).map(g => `- ${md(g)}`), `- ${L('pk.takvim', { y1: Object.keys(BAYRAM.ramazan)[0], y2: Object.keys(BAYRAM.ramazan).at(-1) })}`, `- ${md(metin(MEVSIM.ayNeden, lang))}.`, `- ${L('pk.nufus', { k: L('pk.nufusKaynak') })}`, '');
   A.push(`## ${L('pk.dogrulama')}`, '', `| ${L('dg.olcu')} | ${L('dg.hedef')} | ${L('dg.tolerans')} | ${L('dg.gercek')} |`, '|---|---|---|---|');
   for (const h of hedefler) A.push(`| ${md(h.ad[lang])} | ${h.hedef == null ? '—' : fmtH(h, h.hedef, lang)} | ${h.hedef == null ? '—' : '±' + yuzde(h.tol, lang)} | ${fmtH(h, h.gercek, lang)} |`);

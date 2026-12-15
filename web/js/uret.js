@@ -6,17 +6,19 @@ import * as eticaret from './senaryolar/eticaret.js';
 import * as depo from './senaryolar/depo.js';
 import * as ik from './senaryolar/ik.js';
 import * as eticaretIntl from './senaryolar/eticaret-intl.js';
+import * as depoIntl from './senaryolar/depo-intl.js';
+import * as ikIntl from './senaryolar/ik-intl.js';
 import { kirlet, bolgeTurleri } from './kirlet.js';
 
 export const SENARYOLAR = { eticaret, depo, ik };
 // Veri bölgesi: 'tr' Türkiye (varsayılan; eski tarifler bu bölgeyle aynı veriyi verir), 'intl' International.
-// International yalnız burada modülü olan senaryolarda açıktır; diğerlerinde bölge seçimi kapalıdır (DURUM.md: kalan).
+// International yalnız burada modülü olan senaryolarda açıktır (0.5.0: üç senaryonun üçünde).
 export const BOLGELER = ['tr', 'intl'];
-export const INTL = { eticaret: eticaretIntl };
+export const INTL = { eticaret: eticaretIntl, depo: depoIntl, ik: ikIntl };
 export const bolgeDestekli = sen => !!INTL[sen];
 export const senaryoModul = (sen, bolge) => (bolge === 'intl' && INTL[sen]) || SENARYOLAR[sen] || SENARYOLAR.eticaret;
 export const tanimAl = (sen, bolge) => senaryoModul(sen, bolge).tanim;
-export const SURUM = '0.4.0';
+export const SURUM = '0.5.0';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
 export const TOHUM_UST = 2147483646;
 const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];

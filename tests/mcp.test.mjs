@@ -54,12 +54,19 @@ test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı'
     assert.deepEqual((await readdir(hedefEn)).sort(), ['README.md', 'clean', 'dirty', 'recipe.json']);
     assert.deepEqual((await readdir(path.join(hedefEn, 'dirty', 'sql'))).sort(), ['warehouse_tsql_raw.sql']);
     assert.ok((await readdir(path.join(hedefEn, 'dirty'))).includes('error_key.csv'));
-    // 0.4.0: veri bölgesi. International yalnız e-ticarette; depo/İK için hata döner (sessizce Türkiye üretmez)
-    assert.match(l.text, /## eticaret \(bolge: intl\): E-ticaret · International/); assert.match(l.text, /depo[\s\S]*intl henüz yok/);
+    // 0.4.0: veri bölgesi; 0.5.0: International üç senaryoda
+    for (const sen of ['eticaret', 'depo', 'ik']) assert.match(l.text, new RegExp(`## ${sen} \\(bolge: intl\\): .* · International`));
+    assert.doesNotMatch(l.text, /intl henüz yok/); assert.match(l.text, /ayar\.zam: .*\(3\.5; 0–20\)/);
     const io = await call('veri_onizle', { senaryo: 'eticaret', bolge: 'intl', boyut: 400, tohum: 2, dil: 'en', tablo: 'orders', satir: 2 });
     assert.ok(!io.err, io.text); assert.match(io.text, /International/); assert.match(io.text, /\| order_id \| order_no \| customer_id \| country_code/); assert.match(io.text, /All integrity checks passed/);
-    const id = await call('veri_onizle', { senaryo: 'depo', bolge: 'intl', boyut: 2000 });
-    assert.ok(id.err && /intl/.test(id.text), id.text);
+    const id = await call('veri_onizle', { senaryo: 'depo', bolge: 'intl', boyut: 2000, dil: 'en', tablo: 'pick_task', satir: 2 });
+    assert.ok(!id.err, id.text); assert.match(id.text, /International/); assert.match(id.text, /\| task_id \| warehouse_code \| country_code/); assert.match(id.text, /All integrity checks passed/);
+    const ik = await call('veri_onizle', { senaryo: 'ik', bolge: 'intl', boyut: 60, dil: 'en', tablo: 'leave_policy', satir: 6 });
+    assert.ok(!ik.err, ik.text); assert.match(ik.text, /Bundesurlaubsgesetz/); assert.match(ik.text, /All integrity checks passed/);
+    const hedefIk = path.join(dir, 'intl-ik');
+    assert.match((await call('veri_uret', { senaryo: 'ik', bolge: 'intl', boyut: 40, tohum: 3, kirlilik: 'orta', dil: 'en', hedef: hedefIk, bicimler: ['csv', 'sql', 'json'] })).text, /Saved/);
+    assert.equal(JSON.parse(await readFile(path.join(hedefIk, 'recipe.json'), 'utf8')).senaryo, 'ik');
+    assert.match(await readFile(path.join(hedefIk, 'clean', 'csv', 'leave_policy.csv'), 'utf8'), /Working Time Regulations 1998/);
     const hedefIntl = path.join(dir, 'intl');
     assert.match((await call('veri_uret', { senaryo: 'eticaret', bolge: 'intl', boyut: 300, tohum: 4, kirlilik: 'hafif', hata_turleri: ['paraBirimi', 'ondalik'], dil: 'en', hedef: hedefIntl, bicimler: ['csv'] })).text, /Saved/);
     assert.equal(JSON.parse(await readFile(path.join(hedefIntl, 'recipe.json'), 'utf8')).bolge, 'intl');

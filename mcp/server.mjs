@@ -27,7 +27,7 @@ async function yeniKlasor(p) {
 const text = s => ({ content: [{ type: 'text', text: s }] });
 const TARIF = {
   senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret, depo (depo operasyonu) ya da ik (insan kaynakları)'),
-  bolge: z.enum(['tr', 'intl']).optional().describe('Veri bölgesi / data region: tr Türkiye (varsayılan), intl International (altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; şimdilik yalnız eticaret)'),
+  bolge: z.enum(['tr', 'intl']).optional().describe('Veri bölgesi / data region: tr Türkiye (varsayılan), intl International (altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; eticaret, depo ve ik)'),
   boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk ya da ana tablo satır sayısı (sipariş, toplama satırı, dönem başı çalışan)'),
   bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem başlangıcı YYYY-AA-GG (2020-2027)'),
   bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem bitişi YYYY-AA-GG'),
@@ -45,7 +45,7 @@ function sorunYaz(p) {
   if (p.kod === 'ayar') return `ayar.${p.ayar}: ${p.min}–${p.max}`;
   if (p.kod === 'boyutMax') return `boyut ≤ ${p.max}`;
   if (p.kod === 'boyutMin') return 'boyut ≥ 10';
-  if (p.kod === 'bolgeSenaryo') return `bolge intl şimdilik yalnız eticaret / intl region is e-commerce only for now (${p.senaryo})`;
+  if (p.kod === 'bolgeSenaryo') return `bolge intl bu senaryoda yok / no intl region for this scenario (${p.senaryo})`;
   if (p.kod === 'donemKisa') return `dönem çok kısa / period too short: ${p.enKisa.ay ? p.enKisa.ay + ' ay / month(s)' : p.enKisa.gun + ' gün / days'} en az / at least; bit ≥ ${p.enAz}`;
   return p.alan ? `${p.kod} (${p.alan})` : p.kod;
 }
@@ -75,8 +75,8 @@ function ozetMetin(r, lang) {
   return o.join('\n');
 }
 
-const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.4.0' }, {
-  instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); e-ticarette bolge: "intl" ile altı ülkede satış yapan kurgusal bir şirketin uluslararası verisini (yerel para birimi + USD, İngilizce değerler) üretir; isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
+const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.5.0' }, {
+  instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); bolge: "intl" ile altı ülkede satış yapan kurgusal bir şirketin uluslararası verisini üretir (yerel para birimi + USD, yerel saat ve vardiya, ülkeye göre tatil ve yıllık izin kuralı, İngilizce değerler; üç senaryoda da); isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
 });
 
 server.registerTool('senaryolari_listele', {

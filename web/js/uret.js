@@ -5,10 +5,18 @@ import { donemKontrol, MIN_YIL, MAX_YIL } from './takvim.js';
 import * as eticaret from './senaryolar/eticaret.js';
 import * as depo from './senaryolar/depo.js';
 import * as ik from './senaryolar/ik.js';
-import { kirlet, TURLER } from './kirlet.js';
+import * as eticaretIntl from './senaryolar/eticaret-intl.js';
+import { kirlet, bolgeTurleri } from './kirlet.js';
 
 export const SENARYOLAR = { eticaret, depo, ik };
-export const SURUM = '0.3.0';
+// Veri bölgesi: 'tr' Türkiye (varsayılan; eski tarifler bu bölgeyle aynı veriyi verir), 'intl' International.
+// International yalnız burada modülü olan senaryolarda açıktır; diğerlerinde bölge seçimi kapalıdır (DURUM.md: kalan).
+export const BOLGELER = ['tr', 'intl'];
+export const INTL = { eticaret: eticaretIntl };
+export const bolgeDestekli = sen => !!INTL[sen];
+export const senaryoModul = (sen, bolge) => (bolge === 'intl' && INTL[sen]) || SENARYOLAR[sen] || SENARYOLAR.eticaret;
+export const tanimAl = (sen, bolge) => senaryoModul(sen, bolge).tanim;
+export const SURUM = '0.4.0';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
 export const TOHUM_UST = 2147483646;
 const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];
@@ -47,7 +55,8 @@ export function enKisaBitis(senaryo, bas) {
 const gecerliTarih = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && (d => !isNaN(d) && d.toISOString().slice(0, 10) === v)(new Date(v + 'T00:00:00Z'));
 export function tarifDuzelt(t = {}) {
   const sen = SENARYOLAR[t.senaryo] ? t.senaryo : 'eticaret';
-  const tn = SENARYOLAR[sen].tanim;
+  const bolge = t.bolge === 'intl' && bolgeDestekli(sen) ? 'intl' : 'tr';
+  const tn = tanimAl(sen, bolge);
   const boyut = typeof t.boyut === 'number' ? t.boyut : (tn.boyut[t.boyut] ? t.boyut : 'kucuk');
   const ayar = {};
   for (const a of tn.ayarlar) { const v = t.ayar && t.ayar[a.id]; ayar[a.id] = Number.isFinite(+v) && v !== '' && v != null ? Math.min(a.max, Math.max(a.min, +v)) : a.varsayilan; }
@@ -59,7 +68,8 @@ export function tarifDuzelt(t = {}) {
     mevsim: [0, 1, 1.5].includes(+t.mevsim) ? +t.mevsim : 1,
     ayar,
     kirlilik: { duzey: DUZEYLER.includes(kir.duzey) ? kir.duzey : 'hafif', turler: Array.isArray(kir.turler) ? kir.turler.slice(0, 20) : null },
-    dil: t.dil === 'en' ? 'en' : 'tr'
+    dil: t.dil === 'en' ? 'en' : 'tr',
+    bolge
   };
 }
 
@@ -72,7 +82,10 @@ export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
   const out = [];
   if (!t || typeof t !== 'object' || Array.isArray(t)) return [{ kod: 'bicim' }];
   if (!bosMu(t.senaryo) && !SENARYOLAR[t.senaryo]) { out.push({ kod: 'senaryo', deger: String(t.senaryo).slice(0, 40) }); return out; }
-  const sen = SENARYOLAR[t.senaryo] ? t.senaryo : 'eticaret', tn = SENARYOLAR[sen].tanim;
+  const sen = SENARYOLAR[t.senaryo] ? t.senaryo : 'eticaret';
+  if (!bosMu(t.bolge) && !BOLGELER.includes(t.bolge)) out.push({ kod: 'bolge', alan: 'bolge', deger: String(t.bolge).slice(0, 20) });
+  else if (t.bolge === 'intl' && !bolgeDestekli(sen)) out.push({ kod: 'bolgeSenaryo', alan: 'bolge', senaryo: sen });
+  const bolge = t.bolge === 'intl' && bolgeDestekli(sen) ? 'intl' : 'tr', tn = tanimAl(sen, bolge);
   if (!bosMu(t.boyut)) {
     if (typeof t.boyut === 'string' && tn.boyut[t.boyut]) { /* hazır boyut */ }
     else {
@@ -102,7 +115,7 @@ export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
   if (kir && typeof kir === 'object') {
     if (!bosMu(kir.duzey) && !DUZEYLER.includes(kir.duzey)) out.push({ kod: 'kirlilik', alan: 'kirlilik' });
     if (Array.isArray(kir.turler)) {
-      const bilinmeyen = kir.turler.filter(x => !TURLER.includes(x));
+      const liste = bolgeTurleri(bolge), bilinmeyen = kir.turler.filter(x => !liste.includes(x));
       if (bilinmeyen.length) out.push({ kod: 'tur', alan: 'turler', deger: bilinmeyen.slice(0, 3).join(', ').slice(0, 60) });
       else if (!kir.turler.length && (kir.duzey || 'hafif') !== 'yok') out.push({ kod: 'turBos', alan: 'turler' });
     }
@@ -114,21 +127,22 @@ export function hedefSayi(t) { const tn = SENARYOLAR[t.senaryo].tanim; return ty
 export function uret(tarifGirdi, { ilerleme, sinir = SINIR.tarayici } = {}) {
   const t0 = Date.now();
   const tarif = tarifDuzelt(tarifGirdi);
-  const S = SENARYOLAR[tarif.senaryo];
+  const S = senaryoModul(tarif.senaryo, tarif.bolge), intl = tarif.bolge === 'intl';
   const [bas, bit] = donemKontrol(tarif.bas, tarif.bit);
   if (tarif.bit < enKisaBitis(tarif.senaryo, tarif.bas)) throw Object.assign(new Error('donemKisa'), { code: 'donemKisa' });
   const N = hedefSayi(tarif);
   const max = anaSinir(tarif.senaryo, sinir);
   if (N > max) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge', max });
-  const rng = new Rng(tarif.tohum).alt(tarif.senaryo);
+  // International ayrı rastgele akış kullanır; Türkiye bölgesinin akışı (ve verisi) değişmez
+  const rng = new Rng(tarif.tohum).alt(intl ? tarif.senaryo + ':intl' : tarif.senaryo);
   const sonuc = S.tanim.uret({ rng, bas, bit, N, ayar: tarif.ayar, mevsim: tarif.mevsim, ilerleme: ilerleme && (p => ilerleme(p * 0.85)) });
   const toplam = sonuc.tablolar.reduce((a, x) => a + x.satirlar.length, 0);
   if (toplam > sinir) throw Object.assign(new Error('tooLarge'), { code: 'tooLarge', toplam, max });
   const kontrol = [...genelKontroller(sonuc.tablolar), ...S.kontroller(Object.fromEntries(sonuc.tablolar.map(x => [x.ad, x])))];
   let kirli = null;
-  if (tarif.kirlilik.duzey !== 'yok') kirli = kirlet(sonuc.tablolar, tarif.kirlilik, new Rng(tarif.tohum).alt('kirlet:' + tarif.senaryo));
+  if (tarif.kirlilik.duzey !== 'yok') kirli = kirlet(sonuc.tablolar, intl ? { ...tarif.kirlilik, bolge: 'intl' } : tarif.kirlilik, new Rng(tarif.tohum).alt('kirlet:' + tarif.senaryo + (intl ? ':intl' : '')));
   if (ilerleme) ilerleme(1);
-  return { tarif, tanim: { id: S.tanim.id, ad: S.tanim.ad, gerekce: S.tanim.gerekce, ana: S.tanim.ana }, tablolar: sonuc.tablolar, hedefler: sonuc.hedefler, kontrol, kirli, toplam, sure: Date.now() - t0 };
+  return { tarif, tanim: { id: S.tanim.id, ad: S.tanim.ad, gerekce: S.tanim.gerekce, ana: S.tanim.ana, bolge: tarif.bolge }, tablolar: sonuc.tablolar, hedefler: sonuc.hedefler, kontrol, kirli, toplam, sure: Date.now() - t0 };
 }
 
 // Birincil anahtar benzersiz, yabancı anahtar geçerli, boş olmayacak alan dolu.

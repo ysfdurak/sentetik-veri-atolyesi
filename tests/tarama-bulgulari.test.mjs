@@ -71,7 +71,7 @@ test('S06/S36: İngilizce sözlükte yabancı anahtarlar İngilizce adlara gider
     // bütünlük kontrolü adları da İngilizce tablo adlarıyla ("kategori: unique primary key" değil)
     for (const t of r.tablolar) if (t.ad !== t.en) assert.doesNotMatch(md, new RegExp(`(^|[| ])${t.ad}[.:]`, 'm'), `${senaryo}: Türkçe tablo adı ${t.ad}`);
     // Türkçe kalan anlatım yok: özel adlar ve tırnak içindeki veri değerleri dışında Türkçe harf yok
-    const temiz = md.replace(/Yıldız Ev & Yaşam/g, '').replace(/"[^"\n]*"/g, '');
+    const temiz = md.replace(/Yıldız Ev & Yaşam|Türkiye/g, '').replace(/"[^"\n]*"/g, '');
     const kalan = temiz.split('\n').filter(l => /[çğıöşüÇĞİÖŞÜ]/.test(l));
     assert.deepEqual(kalan, [], senaryo);
     // tarif tablosunda iç kodlar (kucuk, agir, iade) değil okunur adlar (S40)

@@ -1,7 +1,8 @@
 // Zip paketi ve veri sözlüğü (README.md). Web ve MCP aynı içeriği üretir; MCP zip yerine klasöre yazar.
 import { csv, xlsx, xlsxUygun, sql, json, anahtarCsv, anahtarTablo, adCevir, DIYALEKTLER } from './disa.js';
 import { MEVSIM, BAYRAM } from './takvim.js';
-import { SENARYOLAR } from './uret.js';
+import { tanimAl } from './uret.js';
+import { MEVSIM_INTL } from './takvim-intl.js';
 import { t as tt, turAdi, metin, kontrolAdi } from './i18n.js';
 
 export const BICIMLER = ['csv', 'xlsx', 'sql', 'json'];
@@ -11,7 +12,8 @@ const SENARYO_DOSYA = { eticaret: 'ecommerce', depo: 'warehouse', ik: 'hr' };
 export const dosyaAdlari = (senaryo, dil) => dil === 'en'
   ? { kok: 'synthetic', senaryo: SENARYO_DOSYA[senaryo] || senaryo, tarif: 'recipe.json', temiz: 'clean', kirli: 'dirty', ham: '_raw', anahtar: 'error_key.csv' }
   : { kok: 'sentetik', senaryo, tarif: 'tarif.json', temiz: 'temiz', kirli: 'kirli', ham: '_ham', anahtar: 'hata_anahtari.csv' };
-export const paketAdi = (tarif, dil = tarif.dil) => { const a = dosyaAdlari(tarif.senaryo, dil); return `${a.kok}-${a.senaryo}-${tarif.tohum}`; };
+// International paketinin kök klasörü "-intl" taşır (Türkiye paketlerinin adı değişmez)
+export const paketAdi = (tarif, dil = tarif.dil) => { const a = dosyaAdlari(tarif.senaryo, dil); return `${a.kok}-${a.senaryo}${tarif.bolge === 'intl' ? '-intl' : ''}-${tarif.tohum}`; };
 
 // Dosya listesi: [{ yol, icerik (string | Uint8Array) }]. xlsx için JSZip gerekir.
 export async function dosyalar(sonuc, secenek, JSZip, ilerleme = null) {
@@ -67,16 +69,16 @@ const md = s => String(s ?? '').replace(/\|/g, '\\|').replace(/</g, '&lt;');
 export function sozlukMd(sonuc, { bic, diy, dil, lang = dil, notlar = [] }) {
   const L = (k, p) => tt(lang, k, p);
   const { tarif, tanim, tablolar, hedefler, kontrol, kirli } = sonuc;
-  const tn = SENARYOLAR[tarif.senaryo] && SENARYOLAR[tarif.senaryo].tanim;
+  const tn = tanimAl(tarif.senaryo, tarif.bolge), intl = tarif.bolge === 'intl';
   const n = adCevir(tablolar, dil);
   const sayiYaz = x => Number(x).toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR', { maximumFractionDigits: 2 });
   const A = [];
   A.push(`# ${L('brand')}: ${md(tanim.ad[lang])}`, '', `_${L('pk.uretildi', { surum: tarif.surum })}_`, '');
-  A.push(L('pk.sentetik'), '');
+  A.push(L(intl ? 'pk.sentetikIntl' : 'pk.sentetik'), '');
   const boyutYaz = typeof tarif.boyut === 'number' ? `${L('boyut.ozel')}: ${sayiYaz(tarif.boyut)}` : L('boyut.' + tarif.boyut);
   const ayarYaz = (a, v) => a.tur === 'yuzde' ? yuzde(v / 100, lang) : a.tur === 'binde' ? `${sayiYaz(v)} ‰` : a.tur === 'tl' ? `${sayiYaz(v)} TL` : sayiYaz(v);
   A.push(`## ${L('pk.tarif')}`, '', `| | |`, `|---|---|`,
-    `| ${L('ay.senaryo')} | ${md(tanim.ad[lang])} |`, `| ${L('ay.donem')} | ${tarif.bas} → ${tarif.bit} |`, `| ${L('ay.tohum')} | ${tarif.tohum} |`,
+    `| ${L('ay.senaryo')} | ${md(tanim.ad[lang])} |`, `| ${L('ay.bolge')} | ${L('bolge.' + (tarif.bolge || 'tr'))} |`, `| ${L('ay.donem')} | ${tarif.bas} → ${tarif.bit} |`, `| ${L('ay.tohum')} | ${tarif.tohum} |`,
     `| ${L('ay.boyut')} | ${md(boyutYaz)} |`, `| ${L('ay.mevsim')} | ${L('mevsim.' + tarif.mevsim)} |`,
     ...Object.entries(tarif.ayar).map(([k, v]) => { const a = tn && tn.ayarlar.find(x => x.id === k); return `| ${md(a ? a[lang] : k)} | ${a ? ayarYaz(a, v) : v} |`; }),
     `| ${L('ay.kirlilik')} | ${L('kir.' + tarif.kirlilik.duzey)} |`, '');
@@ -99,7 +101,8 @@ export function sozlukMd(sonuc, { bic, diy, dil, lang = dil, notlar = [] }) {
     }
     A.push('');
   }
-  A.push(`## ${L('pk.gercekcilik')}`, '', ...metin(tanim.gerekce, lang).map(g => `- ${md(g)}`), `- ${L('pk.takvim', { y1: Object.keys(BAYRAM.ramazan)[0], y2: Object.keys(BAYRAM.ramazan).at(-1) })}`, `- ${md(metin(MEVSIM.ayNeden, lang))}.`, `- ${L('pk.nufus', { k: L('pk.nufusKaynak') })}`, '');
+  if (intl) A.push(`## ${L('pk.gercekcilik')}`, '', ...metin(tanim.gerekce, lang).map(g => `- ${md(g)}`), `- ${L('pk.takvimIntl')}`, `- ${md(metin(MEVSIM_INTL.ayNeden, lang))}.`, `- ${L('pk.nufusIntl')}`, '');
+  else A.push(`## ${L('pk.gercekcilik')}`, '', ...metin(tanim.gerekce, lang).map(g => `- ${md(g)}`), `- ${L('pk.takvim', { y1: Object.keys(BAYRAM.ramazan)[0], y2: Object.keys(BAYRAM.ramazan).at(-1) })}`, `- ${md(metin(MEVSIM.ayNeden, lang))}.`, `- ${L('pk.nufus', { k: L('pk.nufusKaynak') })}`, '');
   A.push(`## ${L('pk.dogrulama')}`, '', `| ${L('dg.olcu')} | ${L('dg.hedef')} | ${L('dg.tolerans')} | ${L('dg.gercek')} |`, '|---|---|---|---|');
   for (const h of hedefler) A.push(`| ${md(h.ad[lang])} | ${h.hedef == null ? '—' : fmtH(h, h.hedef, lang)} | ${h.hedef == null ? '—' : '±' + yuzde(h.tol, lang)} | ${fmtH(h, h.gercek, lang)} |`);
   A.push('', `| ${L('dg.kontrol')} | ${L('dg.ihlal')} |`, '|---|---|');

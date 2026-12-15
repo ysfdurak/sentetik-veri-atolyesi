@@ -4,8 +4,15 @@
 // (hücre temiz değere döner, kopya satırlar silinir) veri birebir temiz sürüme döner. Bu bir testle doğrulanır.
 
 import { notYaz } from './i18n.js';
+import { ULKE, SEHIR_VARYANT, SEMBOL, PARA_BIRIMLERI } from './sozluk-intl.js';
 
+// Türkiye bölgesinin hata türleri (sıra rastgele akışı belirler; değiştirilmez)
 export const TURLER = ['yinelenen', 'yakinKopya', 'bosluk', 'buyukKucuk', 'karakter', 'ilYazim', 'tarihBicimi', 'sayiMetin', 'eksik', 'aykiri', 'yetim', 'tarihMantik'];
+// International: Türkçe karakter ve il yerine aksanlı harf ve şehir varyantı; tarih ve sayı ülkenin yerel biçiminde
+// (gün/ay sırası ve ondalık ayırıcı karışır); para birimi karışması
+export const TURLER_INTL = ['yinelenen', 'yakinKopya', 'bosluk', 'buyukKucuk', 'aksan', 'sehirYazim', 'tarihGunAy', 'ondalik', 'paraBirimi', 'eksik', 'aykiri', 'yetim', 'tarihMantik'];
+export const TUM_TURLER = [...new Set([...TURLER, ...TURLER_INTL])];
+export const bolgeTurleri = bolge => bolge === 'intl' ? TURLER_INTL : TURLER;
 export const ORAN = { hafif: 0.003, orta: 0.01, agir: 0.03 };
 export const SATIR_ORAN = { hafif: 0.002, orta: 0.006, agir: 0.015 };
 export const ANAHTAR_SINIR = 200000;
@@ -23,9 +30,16 @@ const IL_SUTUN = /(^il$|_ili$|^calisma_ili$)/;
 // Metin yabancı anahtarda (depo_kodu) yetim kayıt için gerçek koda benzeyen ama tabloda olmayan kodlar
 const YETIM_KOD = ['BRS', 'ADN', 'KYS', 'ANT', 'ESK', 'TRB', 'SMS', 'MRS'];
 
+const SEHIR_SUTUN = /(^sehir$|_sehri$)/;
+const YETIM_ULKE = ['IT', 'BE', 'AT', 'PT', 'IE', 'SE', 'DK', 'PL'];
 function uygun(tur, c, t) {
   if (c.pk) return false;
   switch (tur) {
+    case 'aksan': return c.tur === 'text' && !c.fk && !/e_posta|_no$|_kodu$|para_birimi/.test(c.ad);
+    case 'sehirYazim': return c.tur === 'text' && SEHIR_SUTUN.test(c.ad);
+    case 'tarihGunAy': return (c.tur === 'date' || c.tur === 'datetime') && !c.sonra && t.sutunlar.some(x => x.ad === 'ulke_kodu'); // yerel biçim satırın ülkesinden
+    case 'ondalik': return c.tur === 'dec' || c.tur === 'kur';
+    case 'paraBirimi': return c.tur === 'text' && c.ad === 'para_birimi' && t.ad !== 'ulke';
     case 'bosluk': case 'buyukKucuk': return c.tur === 'text' && !c.fk && !/(_no|_kodu|^lokasyon$|^sicil_no$)$/.test(c.ad);
     case 'karakter': return c.tur === 'text' && !c.fk && !/e_posta|_no$|_kodu$/.test(c.ad);
     case 'ilYazim': return c.tur === 'text' && IL_SUTUN.test(c.ad);
@@ -42,7 +56,8 @@ function uygun(tur, c, t) {
 // Anahtar sınırına (ANAHTAR_SINIR) ulaşılınca yeni hata eklenmez: kirli veride anahtarda olmayan hata kalmaz.
 // sinirda = true olursa arayüz ve README bunu söyler (Ağır düzey büyük veride tam uygulanamaz).
 export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = true } = {}) {
-  const turler = new Set((ayar.turler && ayar.turler.length ? ayar.turler : TURLER).filter(x => TURLER.includes(x)));
+  const LISTE = bolgeTurleri(ayar.bolge), intl = ayar.bolge === 'intl';
+  const turler = new Set((ayar.turler && ayar.turler.length ? ayar.turler : LISTE).filter(x => LISTE.includes(x)));
   let oran = ORAN[ayar.duzey] || ORAN.hafif, sOran = SATIR_ORAN[ayar.duzey] || SATIR_ORAN.hafif;
   // S22: beklenen hata sayısı sınırı aşıyorsa oranlar her tabloda AYNI katsayıyla düşürülür; yoksa sınır ilk tablolarda
   // dolar ve son tablolar hiç kirlenmezdi. Beklenen sayı üst tahmindir (boş hücre ve Türkçe harfsiz metin atlanır);
@@ -50,7 +65,7 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
   const beklenen = beklenenHata(tablolar, turler, oran, sOran);
   const olcek = olcekle && beklenen > sinir ? Number((sinir / beklenen * 0.95).toPrecision(3)) : 1;
   oran *= olcek; sOran *= olcek;
-  const anahtar = [], ozet = Object.fromEntries(TURLER.map(t => [t, 0]));
+  const anahtar = [], ozet = Object.fromEntries(LISTE.map(t => [t, 0]));
   const T = Object.fromEntries(tablolar.map(t => [t.ad, t]));
   const kirli = [];
   let doldu = false;
@@ -67,7 +82,7 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
     }
     const { kume, max } = yetimKume.get(k);
     if (typeof v === 'number') { let x = max + r.int(1, Math.max(5, Math.round(max * 0.02))); while (kume.has(x)) x++; return x; }
-    const adaylar = YETIM_KOD.filter(x => !kume.has(x));
+    const adaylar = (String(v).length === 2 ? YETIM_ULKE : YETIM_KOD).filter(x => !kume.has(x));
     return adaylar.length ? r.pick(adaylar) : `X${r.int(100, 999)}`;
   };
   for (const t of tablolar) {
@@ -75,6 +90,10 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
     // satır nesneleri: { v: değerler, kopya: null | {tur, asil} }
     const satirlar = t.satirlar.map(v => ({ v: v.slice(), kopya: null }));
     const pkI = t.sutunlar.findIndex(c => c.pk);
+    // International: satırın ülkesi (yerel tarih ve sayı biçimi) ve para birimi; temiz satırdan okunur (aynı satırın ülke
+    // hücresi daha önce kirletilmiş olabilir)
+    const ulI = t.sutunlar.findIndex(c => c.ad === 'ulke_kodu'), pbI = t.sutunlar.findIndex(c => c.ad === 'para_birimi');
+    const UST = intl ? (x => x.toUpperCase()) : TR_UST, ALT = intl ? (x => x.toLowerCase()) : TR_ALT;
     const ekle = (so, ci, tur, kirliDeger, nt) => {
       if (anahtar.length >= sinir) { doldu = true; return false; }
       anahtar.push({ tablo: t.ad, so, pk: pkI >= 0 ? so.v[pkI] : null, sutun: t.sutunlar[ci].ad, ci, tur, temiz: so.v[ci], kirli: kirliDeger, not: nt ? notYaz(nt) : '', nk: nt || null });
@@ -103,12 +122,17 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
           switch (tur) {
             case 'bosluk': yeni = r.pick([' ' + v, v + ' ', '  ' + v + ' ', v.replace(' ', '  ')]); if (yeni === v) yeni = v + ' '; break;
             // yalnız harf büyüklüğü değişir; Türkçe harfi düşürmek ayrı bir hatadır (bozuk karakter / il yazımı)
-            case 'buyukKucuk': yeni = r.pick([TR_UST, TR_ALT, TR_UST])(v); if (yeni === v) yeni = TR_ALT(v) === v ? TR_UST(v) : TR_ALT(v); break;
+            case 'buyukKucuk': yeni = r.pick([UST, ALT, UST])(v); if (yeni === v) yeni = ALT(v) === v ? UST(v) : ALT(v); break;
+            case 'aksan': if (!/[^\x00-\x7F]/.test(v)) { kilitli.delete(ri * 1000 + ci); continue; } yeni = r.chance(0.7) ? mojibake(v) : v.replace(/[^\x00-\x7F]/g, '?'); break;
+            case 'sehirYazim': yeni = sehirVaryant(v, r); break;
+            case 'tarihGunAy': { const u = ULKE[ulI >= 0 ? t.satirlar[ri][ulI] : null]; const o = tarihYerel(v, c.tur, r, u); yeni = o.v; not = { kod: o.yerel ? 'tarihGunAyYerel' : 'tarihGunAyKarisik', b: o.b, ulke: u ? u.kod : '' }; break; }
+            case 'ondalik': { const u = ULKE[ulI >= 0 ? t.satirlar[ri][ulI] : null]; const pb = /_usd$/.test(c.ad) || !u ? 'USD' : (pbI >= 0 ? t.satirlar[ri][pbI] : u.para); const o = sayiYerel(v, r, u, pb, c.tur === 'kur' ? 4 : 2); yeni = o.v; not = { kod: 'ondalik', a: o.a }; break; }
+            case 'paraBirimi': { if (!PARA_BIRIMLERI.includes(v)) { kilitli.delete(ri * 1000 + ci); continue; } const sembol = r.chance(0.3); yeni = sembol ? SEMBOL[v] : r.pick(PARA_BIRIMLERI.filter(x => x !== v)); not = { kod: sembol ? 'paraBirimiSembol' : 'paraBirimiKod', ulke: ulI >= 0 ? t.satirlar[ri][ulI] : '', dogru: v }; break; }
             case 'karakter': if (!/[çğıöşüÇĞİÖŞÜ]/.test(v)) { kilitli.delete(ri * 1000 + ci); continue; } yeni = mojibake(v); break;
             case 'ilYazim': { const a = asciile(v); yeni = a !== v && r.chance(0.6) ? a : v.length > 4 ? v.slice(0, 2) + v.slice(3) : v + 'n'; break; }
             case 'tarihBicimi': yeni = tarihBicim(v, c.tur, r); break;
             case 'sayiMetin': yeni = sayiBicim(v, r); break;
-            case 'eksik': yeni = r.pick([null, '', '-', 'yok', 'NULL', 'N/A']); not = yeni == null ? { kod: 'eksikNull' } : yeni === '' ? { kod: 'eksikBos' } : { kod: 'eksikMetin', v: yeni }; break;
+            case 'eksik': yeni = r.pick(intl ? [null, '', '-', 'none', 'NULL', 'N/A'] : [null, '', '-', 'yok', 'NULL', 'N/A']); not = yeni == null ? { kod: 'eksikNull' } : yeni === '' ? { kod: 'eksikBos' } : { kod: 'eksikMetin', v: yeni }; break;
             case 'aykiri':
               // 0 indirimden 0,01'e ya da 0 adetten 9999'a geçiş aykırı değil, sıradan bir değer gibi görünür
               if (v === 0) { kilitli.delete(ri * 1000 + ci); continue; }
@@ -137,7 +161,7 @@ export function kirlet(tablolar, ayar, rng, { sinir = ANAHTAR_SINIR, olcekle = t
       const m = Math.round(n * sOran * 0.5 * r.float(0.7, 1.3));
       for (let j = 0; j < m; j++) {
         const as = satirlar[r.int(0, n - 1)]; if (!yer()) break; const v = as.v.slice(); v[pkI] = ++maxPk;
-        if (ti >= 0 && typeof v[ti] === 'string') v[ti] = r.chance(0.5) ? TR_UST(v[ti]) : v[ti] + ' ';
+        if (ti >= 0 && typeof v[ti] === 'string') v[ti] = r.chance(0.5) ? UST(v[ti]) : v[ti] + ' ';
         eklenen.push({ v, kopya: { tur: 'yakinKopya', asil: as } });
       }
     }
@@ -171,6 +195,40 @@ export function beklenenHata(tablolar, turler, oran, sOran) {
   return top;
 }
 
+
+// Şehir adının gerçek hayattaki yazım varyantı (İngilizce ad, aksansız yazım, kısaltma); yoksa aksan düşer ya da bir harf eksik
+function sehirVaryant(v, r) {
+  const liste = SEHIR_VARYANT[v];
+  if (liste && r.chance(0.7)) return r.pick(liste);
+  const sade = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (sade !== v) return sade;
+  return v.length > 4 ? v.slice(0, 2) + v.slice(3) : v + 'e';
+}
+// Tarih ülkenin yerel biçiminde (%60) ya da gün/ay sırası ters (%40, "karışık"): ABD satırında GG/AA, Avrupa satırında AA/GG.
+// b: 'D.M.Y' gibi kalıp (gün, ay, yıl ve ayırıcı). Ülkesi bilinmeyen satırda iki sıradan biri, "/" ile.
+export function tarihYerel(v, tur, r, u) {
+  const y = v.slice(0, 4), a = v.slice(5, 7), g = v.slice(8, 10);
+  const yerel = !!u && r.chance(0.6);
+  const ayr = yerel ? u.ayr : '/';
+  const mdy = u ? (yerel ? u.tarih === 'MDY' : u.tarih !== 'MDY') : r.chance(0.5);
+  let t = mdy ? `${a}${ayr}${g}${ayr}${y}` : `${g}${ayr}${a}${ayr}${y}`;
+  if (tur === 'datetime') {
+    const sa = +v.slice(11, 13), dk = v.slice(14, 16);
+    t += u && u.saat12 && yerel ? ` ${(sa % 12) || 12}:${dk} ${sa < 12 ? 'AM' : 'PM'}` : ` ${v.slice(11, 16)}`;
+  }
+  return { v: t, yerel, b: (mdy ? ['M', 'D', 'Y'] : ['D', 'M', 'Y']).join(ayr) };
+}
+// Sayı metin olarak, ülkenin yerel ayırıcılarıyla (%70) ya da öbür gelenekle (%30, "karışık"). İki ondalık (kurda dört) her zaman yazılır.
+// Hiçbir CSV geleneğinde düz sayı gibi okunmamalı: binlik ayırıcı yoksa para birimi kodu eklenir ("12,50 EUR", "12.50 USD").
+export function sayiYerel(v, r, u, pb, ond = 2) {
+  const virgulYerel = !!u && u.ondalik === ',';
+  const virgul = r.chance(0.7) ? virgulYerel : !virgulYerel;
+  const binlik = virgul ? (u && u.binlik === ' ' ? ' ' : '.') : ',';
+  const [tam, kes] = Math.abs(v).toFixed(ond).split('.'), isa = v < 0 ? '-' : '';
+  let yeni = `${isa}${tam.replace(/\B(?=(\d{3})+(?!\d))/g, binlik)}${virgul ? ',' : '.'}${kes}`;
+  if (DUZ_SAYI.test(yeni)) yeni += ' ' + pb;
+  return { v: yeni, a: virgul ? 'virgul' : 'nokta' };
+}
 
 function tarihBicim(v, tur, r) {
   const y = v.slice(0, 4), a = v.slice(5, 7), g = v.slice(8, 10), sa = tur === 'datetime' ? v.slice(11, 16) : '';

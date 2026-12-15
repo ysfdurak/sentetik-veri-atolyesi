@@ -1,5 +1,17 @@
 # Sürüm notları
 
+## 0.4.0 · 15 Aralık 2026 (veri bölgesi: International e-ticaret)
+
+**Türkiye bölgesi değişmedi:** aynı tohumla 0.3.0 ile bayt bayt aynı veri (temiz, kirli, cevap anahtarı, CSV, JSON, SQL; testte anlık görüntüyle denetlenir). Bölgesi olmayan eski tarifler Türkiye sayılır. `tarif.json` ve veri sözlüğüne "Veri bölgesi" satırı eklendi; `surum` alanı 0.4.0.
+
+- **Veri bölgesi ayarı:** formda "Veri bölgesi: Türkiye / International"; tarif dosyasına (`bolge`), MCP'ye (`bolge: "intl"`) ve dışa aktarıma girer. Türkçe arayüzün varsayılanı Türkiye, İngilizce arayüzün varsayılanı International (İngilizce sütun adlarıyla); kullanıcı seçtiyse dil düğmesi değiştirmez.
+- **International e-ticaret:** kurgusal Brightfield Home & Living; ABD, Birleşik Krallık, Almanya, Fransa, İspanya, Hollanda. Yeni tablolar `ulke` (country: para birimi, yerel tarih ve sayı biçimi, iade süresi) ve `doviz_kuru` (exchange_rate: aylık sabit kur, kurgusal). Her işlem kaydında ülke ve para birimi; yerel tutar + USD sütunu (yerel × siparişin ayının kuru, sente yuvarlanır). Ad ve soyad ülkenin dilindeki ayrı havuzlardan, şehirler gerçek, tatiller ülkeye göre, kargo yurt içi, iade süresi AB/BK 14 gün, ABD 30 gün. Sabit listeler İngilizce. Ulusal kimlik numarası üretilmez; müşteri numarası şirketin numarasıdır.
+- **International kirli sürüm:** aksanlı harf bozulması, şehir adı varyantı, gün/ay sırası karışması (MM/DD ↔ DD/MM, ABD'de 12 saat), ondalık virgül/nokta karışması, para birimi karışması; Türkiye'ye özgü türler (bozuk Türkçe karakter, il yazımı, Türkçe tarih ve sayı biçimi) yok. Cevap anahtarının notu kullanılan biçimi ve ülkeyi yazar.
+- **Kalan:** depo ve İK için International (bölge seçimi bu senaryolarda kapalı; DURUM.md).
+- Excel'de kur sütunu dört ondalık biçimle; SQL'de `DECIMAL(12,4)`.
+
+**English.** New data region setting. International (e-commerce only for now) generates a dataset for a fictional company selling in six countries: country and currency on every transaction row, local amounts plus a USD reporting column computed from a fixed monthly exchange rate table, country-specific names, cities, holidays, shipping and return windows, English fixed values, and dirty-copy errors adapted to it (accent damage, city name variants, mixed day/month order, mixed decimal comma/point, mixed currencies). The Türkiye region produces exactly the same data as 0.3.0 for the same seed.
+
 ## 0.3.0 · 14 Aralık 2026 (çok gözlü taramadan kalan maddeler)
 
 Aynı tohum 0.2.0'dan farklı veri verir (ad havuzu, ürün adı ve desisi, müşteri doğum yılı, İK yaş ve yönetici ataması, depo adet dağılımı, sipariş numarası, vardiya planı ve Küçük boyutun hacmi, kirli sürümde yetim anahtarlar); `tarif.json` içindeki `surum` alanı bunu gösterir. 0.2.0 sitede birkaç saat yayında kaldığı için aynı sürüm numarasıyla farklı veri verilmesin diye sürüm yükseltildi.

@@ -1,6 +1,6 @@
 # Sentetik Veri Atölyesi · Synthetic Data Workshop
 
-**Realistic, consistent synthetic business data for practice, training and demos.** E-commerce, warehouse operations or HR tables whose keys all resolve, shaped by Turkish holidays, regions and labour law. Optionally a deliberately dirtied copy with an answer key for every error. Generated in your browser; the same seed always gives the same data.
+**Realistic, consistent synthetic business data for practice, training and demos.** E-commerce, warehouse operations or HR tables whose keys all resolve, shaped by Turkish holidays, regions and labour law, or (e-commerce) an **International** dataset for a fictional company selling in six countries, with local currencies, a USD reporting column and an exchange rate table. Optionally a deliberately dirtied copy with an answer key for every error. Generated in your browser; the same seed always gives the same data.
 
 [![Live demo](https://img.shields.io/badge/live%20demo-try%20it-0f766e)](https://sentetik.ysfdurak.com/?lang=en)
 [![MCP server](https://img.shields.io/badge/MCP-server-6b46c1)](docs/MCP.md)
@@ -13,7 +13,7 @@
 |---|---|
 | ![Relationships](docs/media/relations.webp) | ![Answer key](docs/media/answer-key.webp) |
 
-**3 scenarios** · 12 error types with an answer key · CSV, Excel, JSON and SQL for six dialects · data dictionary · Turkish or English column names · MCP
+**3 scenarios** · Türkiye or International data (e-commerce) · 12-13 error types with an answer key · CSV, Excel, JSON and SQL for six dialects · data dictionary · Turkish or English column names · MCP
 
 **→ [Full description in English](#english)** · Türkçe açıklama aşağıda.
 
@@ -27,6 +27,12 @@ Türkiye'ye uygun, tabloları birbiriyle tutarlı sentetik veri setleri üretir:
 Kimin için: Power BI, SQL ya da Python öğrenen ve gerçek şirket verisi kullanamayan kişi; eğitim hazırlayan; portföy projesi için gerçekçi veri arayan; veri temizleme alıştırması yaptırmak isteyen ekip lideri.
 
 ## Ne üretir
+
+**Veri bölgesi (0.4.0):** Türkiye (varsayılan) ya da **International**. International şimdilik yalnız e-ticarette var; depo ve İK'da bölge seçimi kapalıdır ve Türkiye verisi üretilir. Türkiye bölgesi aynı tohumla 0.3.0 ile bayt bayt aynı veriyi verir; bölgesi olmayan eski tarifler Türkiye sayılır. Türkçe arayüzün varsayılanı Türkiye, İngilizce arayüzünki International'dır.
+
+- **International e-ticaret:** kurgusal Brightfield Home & Living ABD, Birleşik Krallık, Almanya, Fransa, İspanya ve Hollanda'da satış yapar (müşteri payları %40 / 18 / 16 / 12 / 8 / 6). Her işlem kaydında `ulke_kodu` (country_code) ve `para_birimi` (currency_code) vardır; tutarlar yerel paradadır (USD, GBP, EUR) ve yanında raporlama para birimi USD sütunu durur (`toplam_tutar_usd` = toplam × siparişin ayının kuru, sente yuvarlanır). Kurlar `doviz_kuru` (exchange_rate) tablosunda, her ay için tek ve sabittir; kurgusaldır, resmî kur değildir. `ulke` (country) tablosu ülkenin yerel tarih ve sayı biçimini tutar (ABD MM/DD/YYYY, Almanya DD.MM.YYYY, ondalık virgül/nokta).
+- **Ülkeye göre:** adlar ülkenin dilindeki sık ad ve soyadlardan ayrı havuzlardan, şehirler gerçek büyük şehirlerden (nüfusa göre ağırlıklı); ulusal resmî tatiller (Paskalya hesaplanır), yurt içi kargo süresi, ödeme yöntemi ağırlıkları ve iade süresi (AB ve Birleşik Krallık 14 gün, ABD 30 gün). Black Friday, Cyber Week, Noel ve Ocak indirimleri talebi etkiler. Sabit listeler İngilizcedir (`Delivered`, `Mobile app`, `Credit card`, `Wrong size`). Ulusal kimlik, vergi ya da telefon numarası üretilmez; müşteri numarası şirketin kendi numarasıdır (`C00000001`).
+- **International kirli sürüm (13 tür):** Türkiye'ye özgü türler (bozuk Türkçe karakter, il yazımı) yerine aksanlı harf bozulması (é, ü, ß → `Ã©`, `?`), şehir adı varyantları (München / Munich / Muenchen, Den Haag / The Hague), gün/ay sırası karışması (ülkenin yerel biçimi ya da tersi: 03/08/2025), ondalık virgül/nokta karışması (1.234,56 / 1,234.56) ve para birimi karışması (GBP siparişte EUR ya da £). Cevap anahtarı bunları satır, sütun, kullanılan biçim ve ülkeyle listeler.
 
 | Senaryo | Tablolar | Küçük / orta / büyük |
 |---|---|---|
@@ -42,6 +48,7 @@ Kimin için: Power BI, SQL ya da Python öğrenen ve gerçek şirket verisi kull
 - **Kirli sürüm ve cevap anahtarı:** 12 hata türü (yinelenen kayıt, yakın kopya, boşluk, büyük-küçük harf, bozuk Türkçe karakter, il yazımı, tarih biçimi, metin olarak sayı, eksik değer, aykırı değer, yetim kayıt, tarih mantığı). Anahtarda her hatanın satırı, sütunu, temiz ve kirli değeri ve açıklaması vardır; anahtar uygulanınca veri temiz sürüme birebir döner. Kirli Excel dosyasının son sayfası da cevap anahtarıdır. Anahtar en çok 200.000 hata tutar: büyük veride beklenen hata sayısı bunu aşıyorsa oranlar her tabloda aynı katsayıyla düşürülür (hatalar ilk tablolarda yığılmaz) ve katsayı veri sözlüğüne yazılır.
 - **Doğrulama:** geçersiz ayar (aralık dışı oran, 10'dan küçük ya da tarayıcı sınırını aşan boyut, geçersiz tohum ya da tarih, seçilmemiş hata türü) sessizce düzeltilmez; alan işaretlenir ve neden yazılır. Ayarlar sonuçtan sonra değişirse sonuç "eski" diye işaretlenir ve yeniden üretilmeden indirilmez.
 - **Dışa aktarım:** tek zip içinde CSV (Türkçe Excel için `;` ve UTF-8 BOM), Excel (her tablo bir sayfa), SQL (SQL Server, PostgreSQL, MySQL, Oracle, BigQuery, SQLite; tablo oluşturma + veri + yabancı anahtarlar), JSON, veri sözlüğü (README.md) ve `tarif.json`. Sütun adları Türkçe ya da İngilizce; İngilizce pakette cevap anahtarı, veri sözlüğü, SQL açıklamaları ve dosya adları da İngilizcedir (`recipe.json`, `clean/`, `dirty/`, `error_key.csv`, `ecommerce.xlsx`, `*_raw.sql`, `synthetic-*.zip`); veri değerleri (durum, kanal, il) Türkçe kalır. İngilizce tablo adları hiçbir diyalektte ayrılmış sözcük değildir (`return_request`, `leave_request`, `issue_date`, `job_level`).
+- **Paket adı:** International paketin kök klasörü `-intl` taşır (`synthetic-ecommerce-intl-2026`, `sentetik-eticaret-intl-2026`); `tarif.json` / `recipe.json` içinde `bolge` alanı vardır.
 - **Gizlilik:** veri tarayıcıda üretilir, sunucuya gitmez; ölçüm yok. Gerçek kişi yoktur: ad ve soyadlar sık kullanılan adlardan rastgele birleştirilir, e-postalar `.test` alan adındadır, kimlik numarası, telefon ve kart numarası üretilmez.
 
 ## Klasör yapısı
@@ -66,7 +73,7 @@ docs/                MCP kurulumu, proje rehberi
 
 ```bash
 cd mcp && npm install
-npm test             # 28 test: 150 üretimde bütünlük, SQL'in SQLite'ta çalışması, tarif doğrulaması, çeviri kataloğu, MCP
+npm test             # 53 test: 150 üretimde bütünlük, Türkiye bölgesinin değişmediği, International para dönüşümü, SQL'in SQLite'ta çalışması, tarif doğrulaması, çeviri kataloğu, MCP
 python3 ../tests/arayuz_test.py   # arayüz (Playwright, Chromium): eski sonuç uyarısı, doğrulama iletileri, cevap anahtarı, İngilizce
 npm run web          # http://localhost:8080
 ```
@@ -108,6 +115,7 @@ Synthetic Data Workshop generates relationally consistent, Turkey-specific synth
 - **Salary bands (HR):** `position_band` keeps the band of every year; compare a salary with the band of its own year (JOIN on `position_id` and `year`).
 - **Dirty copy with answer key:** 12 error types, each with a note; applying the key restores the clean data exactly. The dirty Excel file has the key as its last sheet. Above 200,000 expected errors the rates are scaled by the same factor in every table, and the factor is written to the data dictionary.
 - **Export:** one zip with CSV, Excel, SQL for six dialects (with foreign keys), JSON, a data dictionary and a recipe file. Column names in Turkish or English; with English column names the file names, error key, dictionary and SQL comments are English too (`recipe.json`, `clean/`, `dirty/`, `error_key.csv`), while data values (status, channel, province) stay Turkish.
+- **Data region (0.4.0):** Türkiye (default in the Turkish UI) or **International** (default in the English UI; e-commerce only for now, the region choice is disabled for warehouse and HR). International: the fictional Brightfield Home & Living sells in the US, UK, Germany, France, Spain and the Netherlands; every transaction row has `country_code` and `currency_code`, amounts are in local currency (USD, GBP, EUR) with a USD reporting column (local × the rate of the order's month, rounded to the cent) and an `exchange_rate` table (one illustrative, fixed rate per month). Names come from separate first/last name pools per language, cities are real large cities, holidays, shipping times, payment mix and return windows (EU/UK 14 days, US 30 days) depend on the country, and fixed lists are English. No national ID, tax or phone numbers. The dirty copy uses accent damage (é, ü, ß), city name variants (Munich/München), mixed day/month order (MM/DD vs DD/MM), mixed decimal comma/point and mixed currencies instead of the Turkey-specific error types; the answer key lists them. The Türkiye region gives exactly the same data as 0.3.0 for the same seed.
 - **Privacy:** no server, no analytics, no real people (`.test` e-mail domain, no ID, phone or card numbers).
 - The same core runs as a local MCP server for Claude: [docs/MCP.md](docs/MCP.md).
 

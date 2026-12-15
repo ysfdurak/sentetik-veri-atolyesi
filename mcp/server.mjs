@@ -9,9 +9,9 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import JSZip from 'jszip';
-import { uret, SENARYOLAR, SINIR, tarifDuzelt, tarifSorunlari, hedefSayi } from '../web/js/uret.js';
+import { uret, SENARYOLAR, SINIR, tarifDuzelt, tarifSorunlari, hedefSayi, tanimAl, bolgeDestekli } from '../web/js/uret.js';
 import { dosyalar, sozlukMd } from '../web/js/paket.js';
-import { TURLER } from '../web/js/kirlet.js';
+import { TUM_TURLER, TURLER, TURLER_INTL } from '../web/js/kirlet.js';
 import { DIYALEKTLER } from '../web/js/disa.js';
 import { turAdi } from '../web/js/i18n.js';
 
@@ -27,6 +27,7 @@ async function yeniKlasor(p) {
 const text = s => ({ content: [{ type: 'text', text: s }] });
 const TARIF = {
   senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret, depo (depo operasyonu) ya da ik (insan kaynakları)'),
+  bolge: z.enum(['tr', 'intl']).optional().describe('Veri bölgesi / data region: tr Türkiye (varsayılan), intl International (altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; şimdilik yalnız eticaret)'),
   boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk ya da ana tablo satır sayısı (sipariş, toplama satırı, dönem başı çalışan)'),
   bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem başlangıcı YYYY-AA-GG (2020-2027)'),
   bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem bitişi YYYY-AA-GG'),
@@ -34,16 +35,17 @@ const TARIF = {
   mevsim: z.union([z.literal(0), z.literal(1), z.literal(1.5)]).optional().describe('Mevsimsellik: 0 yok, 1 normal, 1.5 güçlü'),
   ayar: z.record(z.string(), z.number()).optional().describe('Senaryo ayarları (senaryolari_listele çıktısındaki kimliklerle), ör. { "iade": 10 }'),
   kirlilik: z.enum(['yok', 'hafif', 'orta', 'agir']).optional().describe('Kirli sürüm düzeyi; varsayılan hafif'),
-  hata_turleri: z.array(z.enum(TURLER)).optional().describe('Yalnız bu hata türleri (boşsa hepsi)'),
+  hata_turleri: z.array(z.enum(TUM_TURLER)).optional().describe('Yalnız bu hata türleri (boşsa bölgenin hepsi); türler bölgeye göredir, senaryolari_listele'),
   dil: z.enum(['tr', 'en']).optional().describe('Sütun adları ve belge dili')
 };
-const tarifHam = a => ({ senaryo: a.senaryo, boyut: a.boyut, bas: a.bas, bit: a.bit, tohum: a.tohum, mevsim: a.mevsim, ayar: a.ayar, kirlilik: { duzey: a.kirlilik, turler: a.hata_turleri && a.hata_turleri.length ? a.hata_turleri : undefined }, dil: a.dil });
+const tarifHam = a => ({ senaryo: a.senaryo, bolge: a.bolge, boyut: a.boyut, bas: a.bas, bit: a.bit, tohum: a.tohum, mevsim: a.mevsim, ayar: a.ayar, kirlilik: { duzey: a.kirlilik, turler: a.hata_turleri && a.hata_turleri.length ? a.hata_turleri : undefined }, dil: a.dil });
 const tarifOf = a => tarifDuzelt(tarifHam(a));
 // Aralık dışı ayar, sınırı aşan boyut ya da geçersiz tarih sessizce düzeltilmez: araç hatayla döner
 function sorunYaz(p) {
   if (p.kod === 'ayar') return `ayar.${p.ayar}: ${p.min}–${p.max}`;
   if (p.kod === 'boyutMax') return `boyut ≤ ${p.max}`;
   if (p.kod === 'boyutMin') return 'boyut ≥ 10';
+  if (p.kod === 'bolgeSenaryo') return `bolge intl şimdilik yalnız eticaret / intl region is e-commerce only for now (${p.senaryo})`;
   if (p.kod === 'donemKisa') return `dönem çok kısa / period too short: ${p.enKisa.ay ? p.enKisa.ay + ' ay / month(s)' : p.enKisa.gun + ' gün / days'} en az / at least; bit ≥ ${p.enAz}`;
   return p.alan ? `${p.kod} (${p.alan})` : p.kod;
 }
@@ -62,7 +64,7 @@ function uretGuvenli(a) {
 }
 function ozetMetin(r, lang) {
   const o = [];
-  o.push(`## ${r.tanim.ad[lang]} · ${r.tarif.bas} → ${r.tarif.bit} · ${lang === 'en' ? 'seed' : 'tohum'} ${r.tarif.tohum}`, '');
+  o.push(`## ${r.tanim.ad[lang]}${r.tarif.bolge === 'intl' ? ' · International' : ''} · ${r.tarif.bas} → ${r.tarif.bit} · ${lang === 'en' ? 'seed' : 'tohum'} ${r.tarif.tohum}`, '');
   o.push(`${r.tablolar.length} ${lang === 'en' ? 'tables' : 'tablo'}, ${r.toplam} ${lang === 'en' ? 'rows' : 'satır'} (${r.sure} ms).`);
   for (const t of r.tablolar) o.push(`- ${lang === 'en' ? t.en : t.ad}: ${t.satirlar.length}`);
   o.push('', `### ${lang === 'en' ? 'Validation' : 'Doğrulama'}`);
@@ -73,8 +75,8 @@ function ozetMetin(r, lang) {
   return o.join('\n');
 }
 
-const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.3.0' }, {
-  instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
+const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.4.0' }, {
+  instructions: 'Sentetik Veri Atölyesi, Türkiye\'ye uygun ve tabloları birbiriyle tutarlı sentetik veri setleri üretir (e-ticaret, depo operasyonu, İK); e-ticarette bolge: "intl" ile altı ülkede satış yapan kurgusal bir şirketin uluslararası verisini (yerel para birimi + USD, İngilizce değerler) üretir; isteğe bağlı olarak bilerek kirletilmiş sürüm ve cevap anahtarı da üretir. Aynı tohum aynı veriyi verir. Akış: senaryolari_listele ile senaryo ve ayarları gör; veri_onizle ile tabloları, doğrulamayı ve ilk satırları kontrol et; kullanıcı isterse veri_uret ile izinli klasörde yeni bir klasöre CSV/Excel/SQL/JSON yaz. Veriyi kendin uydurma: sayıları ve satırları bu araçlardan al. Verinin sentetik olduğunu ve gerçek kişi içermediğini belirt.'
 });
 
 server.registerTool('senaryolari_listele', {
@@ -84,13 +86,14 @@ server.registerTool('senaryolari_listele', {
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const o = [];
-  for (const { tanim: x } of Object.values(SENARYOLAR)) {
-    o.push(`## ${x.id}: ${x.ad[lang]}`, x.ozet[lang], `- ${lang === 'en' ? 'Tables' : 'Tablolar'}: ${x.tablolar().map(t => lang === 'en' ? t.en : t.ad).join(', ')}`,
+  for (const { tanim: x0 } of Object.values(SENARYOLAR)) for (const bolge of bolgeDestekli(x0.id) ? ['tr', 'intl'] : ['tr']) {
+    const x = tanimAl(x0.id, bolge);
+    o.push(`## ${x.id}${bolge === 'intl' ? ' (bolge: intl)' : ''}: ${x.ad[lang]}${bolge === 'intl' ? ' · International' : ''}`, x.ozet[lang], `- ${lang === 'en' ? 'Region' : 'Bölge'}: ${bolge}${!bolgeDestekli(x0.id) ? (lang === 'en' ? ' (intl not available yet)' : ' (intl henüz yok)') : ''}`, `- ${lang === 'en' ? 'Tables' : 'Tablolar'}: ${x.tablolar().map(t => lang === 'en' ? t.en : t.ad).join(', ')}`,
       `- ${lang === 'en' ? 'Size' : 'Boyut'} (${x.ana[lang]}): kucuk ${x.boyut.kucuk}, orta ${x.boyut.orta}, buyuk ${x.boyut.buyuk}`, `- ${lang === 'en' ? 'Default period' : 'Varsayılan dönem'}: ${x.donemBoyut ? Object.entries(x.donemBoyut).map(([b, d]) => `${b} ${d.join(' → ')}`).join(', ') : x.donem.join(' → ')}`,
       `- ${lang === 'en' ? 'Shortest period' : 'En kısa dönem'}: ${x.enKisa.ay ? x.enKisa.ay + (lang === 'en' ? ' month(s)' : ' ay') : x.enKisa.gun + (lang === 'en' ? ' days' : ' gün')}`,
       ...x.ayarlar.map(s => `- ayar.${s.id}: ${s[lang]} (${s.varsayilan}; ${s.min}–${s.max})`), '');
   }
-  o.push(`${lang === 'en' ? 'Error types' : 'Hata türleri'}: ${TURLER.map(t => `${t} (${turAdi(t, lang)})`).join(', ')}`, `SQL: ${DIYALEKTLER.join(', ')}`);
+  o.push(`${lang === 'en' ? 'Error types' : 'Hata türleri'} (tr): ${TURLER.map(t => `${t} (${turAdi(t, lang)})`).join(', ')}`, `${lang === 'en' ? 'Error types' : 'Hata türleri'} (intl): ${TURLER_INTL.map(t => `${t} (${turAdi(t, lang)})`).join(', ')}`, `SQL: ${DIYALEKTLER.join(', ')}`);
   return text(o.join('\n'));
 });
 

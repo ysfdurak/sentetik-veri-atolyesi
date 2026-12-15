@@ -2,7 +2,7 @@
 const D = {
   tr: {
     brand: 'Sentetik Veri Atölyesi',
-    lead: 'Türkiye\'ye uygun, tabloları birbiriyle tutarlı sentetik veri setleri üret: e-ticaret, depo operasyonu ya da İK. İstersen yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen cevap anahtarı da gelir. Her şey tarayıcında üretilir; aynı tohum her zaman aynı veriyi verir.',
+    lead: 'Türkiye\'ye uygun (e-ticarette istersen altı ülkede satış yapan uluslararası bir şirket için), tabloları birbiriyle tutarlı sentetik veri setleri üret: e-ticaret, depo operasyonu ya da İK. İstersen yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen cevap anahtarı da gelir. Her şey tarayıcında üretilir; aynı tohum her zaman aynı veriyi verir.',
     'ay.senaryo': 'Senaryo', 'ay.boyut': 'Boyut', 'ay.donem': 'Dönem', 'ay.bas': 'Başlangıç', 'ay.bit': 'Bitiş', 'ay.tohum': 'Tohum', 'ay.yeniTohum': 'Yeni tohum', 'ay.mevsim': 'Mevsimsellik',
     'ay.kirlilik': 'Kirli sürüm', 'ay.turler': 'Hata türleri', 'ay.dil': 'Sütun adları', 'ay.bicim': 'Biçimler', 'ay.diyalekt': 'SQL diyalekti', 'ay.ozel': 'Senaryo ayarları', 'ay.ozelSayi': 'Özel',
     'boyut.kucuk': 'Küçük', 'boyut.orta': 'Orta', 'boyut.buyuk': 'Büyük', 'boyut.ozel': 'Özel',
@@ -54,11 +54,23 @@ const D = {
     'ay.donemDepo': 'Depoda varsayılan dönem boyuta bağlıdır: Küçük 1 ay, Orta 3 ay, Büyük 6 ay.',
     'eg.baslikGun': 'Günlük {olcu}', 'eg.notGun': 'Dönem kısa olduğu için çizgi günlüktür: aylık mevsimsellik yerine haftanın günü, pazar ve bayram etkisi görünür.', 'eg.tablo': 'Değerleri tablo olarak göster', 'eg.donem': 'Dönem',
     'pk.olcek': 'Beklenen hata sayısı {n} sınırını aştığı için oranlar her tabloda aynı katsayıyla ölçeklendi (katsayı {k}); hatalar tablolara seçilen düzeydeki gibi orantılı dağılır.', 'sum.olcek': 'Hata oranları {n} sınırına sığsın diye her tabloda aynı katsayıyla ({k}) ölçeklendi.',
+    'ay.bolge': 'Veri bölgesi', 'bolge.tr': 'Türkiye', 'bolge.intl': 'International',
+    'ay.bolgeIpucu': 'International: altı ülkede (ABD, Birleşik Krallık, Almanya, Fransa, İspanya, Hollanda) satış yapan kurgusal bir şirket; ülkeye göre ad, şehir, tatil ve yerel para birimi, yanında USD karşılığı ve kur tablosu; değerler İngilizce.',
+    'ay.bolgeYok': 'International veri şimdilik yalnız E-ticaret senaryosunda var; Depo operasyonu ve İK Türkiye verisi üretir.',
+    'v.bolge': 'Bilinmeyen veri bölgesi: {deger} (tr ya da intl olmalı).', 'v.bolgeSenaryo': 'International veri bölgesi şimdilik yalnız E-ticaret senaryosunda var.',
+    'eg.not.intl': 'Çizgi, şirket geneli takvim çarpanlarını gösterir: Kasım (Black Friday) ve Aralık zirvesi, Noel ve yılbaşı düşüşü, Şubat durgunluğu.',
+    'pk.sentetikIntl': 'Bu veri tamamen sentetiktir; gerçek kişi, müşteri ya da şirket kaydı içermez. Ad ve soyadlar ayrı havuzlardan rastgele birleştirilir; gerçek bir kişiyle eşleşmesi tesadüftür. Ulusal kimlik, vergi, sosyal güvenlik ya da telefon numarası yoktur; müşteri numarası şirketin kendi numarasıdır; e-postalar .test alan adındadır. Şirket (Brightfield Home & Living), kargo firmaları ve döviz kurları kurgusaldır; şehirler gerçektir.',
+    'pk.takvimIntl': 'Ulusal resmî tatiller ülkeye göre (Paskalya\'ya bağlı tatiller hesaplanır; bölgesel tatiller ve hafta sonuna denk gelen tatilin kaydırılması yok); tatil günü kargo çıkmaz ve teslim günü sayılmaz.',
+    'pk.nufusIntl': 'Müşteri şehirleri ülkenin büyük şehirleridir ve yaklaşık nüfuslarına göre ağırlıklandırılır (yuvarlanmış resmî tahminler; kesin istatistik değil).',
+    'ayr.virgul': 'ondalık virgül', 'ayr.nokta': 'ondalık nokta',
+    'not.aksan': 'Aksanlı harf bozulmuş (UTF-8 Windows-1252 gibi okunmuş ya da harf "?" olmuş)', 'not.sehirYazim': 'Şehrin başka bir yazımı (İngilizce ad, aksansız, kısaltma) ya da bir harf eksik',
+    'not.tarihGunAyYerel': 'Tarih {ulke} yerel biçiminde metin: {bicim}', 'not.tarihGunAyKarisik': 'Tarih gün/ay sırası ülkeninkinin tersi: {bicim} ({ulke})',
+    'not.ondalik': 'Sayı metin olarak, {ayirici} ile yazılmış', 'not.paraBirimiKod': 'Para birimi yanlış: {ulke} için {dogru} olmalı', 'not.paraBirimiSembol': 'Para birimi kodu yerine sembol yazılmış ({dogru})',
     'not.bosluk': 'Başta, sonda ya da arada fazladan boşluk', 'not.buyukKucuk': 'Yalnız harf büyüklüğü değişti', 'not.karakter': 'UTF-8 metin Windows-1252 gibi okunmuş', 'not.ilYazim': 'Türkçe harf düşmüş ya da bir harf eksik/fazla', 'not.tarihBicimi': 'YYYY-AA-GG yerine başka biçim', 'not.sayiMetin': 'Sayı, ayırıcı ya da para birimiyle metin olarak yazılmış', 'not.aykiri': 'Olağan aralığın çok dışında'
   },
   en: {
     brand: 'Synthetic Data Workshop',
-    lead: 'Generate synthetic datasets for Turkey whose tables are consistent with each other: e-commerce, warehouse operations or HR. Optionally add a deliberately dirty copy and an answer key that tells which error sits in which cell. Everything is generated in your browser; the same seed always gives the same data.',
+    lead: 'Generate synthetic datasets whose tables are consistent with each other, for Türkiye or (e-commerce) for an international company selling in six countries: e-commerce, warehouse operations or HR. Optionally add a deliberately dirty copy and an answer key that tells which error sits in which cell. Everything is generated in your browser; the same seed always gives the same data.',
     'ay.senaryo': 'Scenario', 'ay.boyut': 'Size', 'ay.donem': 'Period', 'ay.bas': 'Start', 'ay.bit': 'End', 'ay.tohum': 'Seed', 'ay.yeniTohum': 'New seed', 'ay.mevsim': 'Seasonality',
     'ay.kirlilik': 'Dirty copy', 'ay.turler': 'Error types', 'ay.dil': 'Column names', 'ay.bicim': 'Formats', 'ay.diyalekt': 'SQL dialect', 'ay.ozel': 'Scenario settings', 'ay.ozelSayi': 'Custom',
     'boyut.kucuk': 'Small', 'boyut.orta': 'Medium', 'boyut.buyuk': 'Large', 'boyut.ozel': 'Custom',
@@ -110,19 +122,33 @@ const D = {
     'ay.donemDepo': 'For the warehouse the default period depends on the size: Small 1 month, Medium 3 months, Large 6 months.',
     'eg.baslikGun': 'Daily {olcu}', 'eg.notGun': 'The period is short, so the line is daily: instead of monthly seasonality it shows the day of the week, Sundays and holidays.', 'eg.tablo': 'Show the values as a table', 'eg.donem': 'Period',
     'pk.olcek': 'The expected error count exceeded the {n} limit, so the rates were scaled by the same factor in every table (factor {k}); errors are spread over the tables as at the chosen level.', 'sum.olcek': 'Error rates were scaled by the same factor ({k}) in every table to fit the {n} limit.',
+    'ay.bolge': 'Data region', 'bolge.tr': 'Türkiye', 'bolge.intl': 'International',
+    'ay.bolgeIpucu': 'International: a fictional company selling in six countries (US, UK, Germany, France, Spain, Netherlands); names, cities, holidays and local currency by country, with USD amounts and an exchange rate table; values in English.',
+    'ay.bolgeYok': 'International data is available for the E-commerce scenario only for now; Warehouse operations and HR generate Türkiye data.',
+    'v.bolge': 'Unknown data region: {deger} (must be tr or intl).', 'v.bolgeSenaryo': 'The International data region is available for the E-commerce scenario only for now.',
+    'eg.not.intl': 'The line shows the company-wide calendar multipliers: November (Black Friday) and December peak, Christmas and New Year dip, quiet February.',
+    'pk.sentetikIntl': 'This data is fully synthetic; it contains no real person, customer or company records. First and last names are combined at random from separate pools; any match with a real person is a coincidence. There are no national ID, tax, social security or phone numbers; the customer number is the company\'s own number; e-mail addresses use the .test domain. The company (Brightfield Home & Living), the carriers and the exchange rates are fictional; the cities are real.',
+    'pk.takvimIntl': 'National public holidays by country (Easter-based holidays are computed; regional holidays and substitute days are not modelled); nothing ships on a holiday and it is not counted as a delivery day.',
+    'pk.nufusIntl': 'Customer cities are the large cities of each country, weighted by approximate population (rounded official estimates; not exact statistics).',
+    'ayr.virgul': 'a decimal comma', 'ayr.nokta': 'a decimal point',
+    'not.aksan': 'Accented letter broken (UTF-8 read as Windows-1252, or the letter became "?")', 'not.sehirYazim': 'Another spelling of the city (English name, no accents, abbreviation) or a missing letter',
+    'not.tarihGunAyYerel': 'Date as text in the {ulke} local format: {bicim}', 'not.tarihGunAyKarisik': 'Day/month order opposite to the country\'s: {bicim} ({ulke})',
+    'not.ondalik': 'Number written as text with {ayirici}', 'not.paraBirimiKod': 'Wrong currency: should be {dogru} for {ulke}', 'not.paraBirimiSembol': 'Symbol written instead of the currency code ({dogru})',
     'not.bosluk': 'Extra whitespace at the start, end or inside', 'not.buyukKucuk': 'Only the letter case changed', 'not.karakter': 'UTF-8 text read as Windows-1252', 'not.ilYazim': 'Turkish letter dropped or a letter missing/extra', 'not.tarihBicimi': 'Another format instead of YYYY-MM-DD', 'not.sayiMetin': 'Number written as text with separators or a currency sign', 'not.aykiri': 'Far outside the usual range'
   }
 };
 const TUR = {
-  tr: { yinelenen: 'Yinelenen kayıt', yakinKopya: 'Yakın kopya', bosluk: 'Fazladan boşluk', buyukKucuk: 'Büyük-küçük harf', karakter: 'Bozuk Türkçe karakter', ilYazim: 'İl adı yazım hatası', tarihBicimi: 'Karışık tarih biçimi', sayiMetin: 'Metin olarak sayı', eksik: 'Eksik değer', aykiri: 'Aykırı değer', yetim: 'Yetim kayıt', tarihMantik: 'Tarih sırası hatası' },
-  en: { yinelenen: 'Exact duplicate', yakinKopya: 'Near duplicate', bosluk: 'Extra whitespace', buyukKucuk: 'Inconsistent case', karakter: 'Broken Turkish characters', ilYazim: 'Misspelled province', tarihBicimi: 'Mixed date format', sayiMetin: 'Number stored as text', eksik: 'Missing value', aykiri: 'Outlier', yetim: 'Orphan record', tarihMantik: 'Date order error' }
+  tr: { yinelenen: 'Yinelenen kayıt', yakinKopya: 'Yakın kopya', bosluk: 'Fazladan boşluk', buyukKucuk: 'Büyük-küçük harf', karakter: 'Bozuk Türkçe karakter', ilYazim: 'İl adı yazım hatası', tarihBicimi: 'Karışık tarih biçimi', sayiMetin: 'Metin olarak sayı', eksik: 'Eksik değer', aykiri: 'Aykırı değer', yetim: 'Yetim kayıt', tarihMantik: 'Tarih sırası hatası', aksan: 'Bozuk aksanlı harf', sehirYazim: 'Şehir adı varyantı', tarihGunAy: 'Gün/ay sırası karışık tarih', ondalik: 'Ondalık virgül/nokta karışık', paraBirimi: 'Para birimi karışık' },
+  en: { yinelenen: 'Exact duplicate', yakinKopya: 'Near duplicate', bosluk: 'Extra whitespace', buyukKucuk: 'Inconsistent case', karakter: 'Broken Turkish characters', ilYazim: 'Misspelled province', tarihBicimi: 'Mixed date format', sayiMetin: 'Number stored as text', eksik: 'Missing value', aykiri: 'Outlier', yetim: 'Orphan record', tarihMantik: 'Date order error', aksan: 'Broken accented letters', sehirYazim: 'City name variant', tarihGunAy: 'Mixed day/month order', ondalik: 'Mixed decimal comma/point', paraBirimi: 'Mixed currency' }
 };
 // Metin alanı tek dilli (string) ya da { tr, en } olabilir
 export const metin = (x, lang = 'tr') => x == null ? '' : typeof x === 'string' || Array.isArray(x) ? x : (x[lang] ?? x.tr);
 // Cevap anahtarındaki not (kirlet.js yapısal yazar: { kod, ... }); ad(tablo, sutun?) adları seçilen dile çevirir
 export function notYaz(nk, lang = 'tr', ad = (tb, c) => c ?? tb) {
   if (!nk) return '';
-  const p = nk.kod === 'yetim' ? { tablo: ad(nk.tablo), sutun: ad(nk.tablo, nk.sutun) } : nk.kod === 'tarihMantik' ? { a: ad(nk.tablo, nk.a), b: ad(nk.tablo, nk.b) } : nk;
+  const p = nk.kod === 'yetim' ? { tablo: ad(nk.tablo), sutun: ad(nk.tablo, nk.sutun) } : nk.kod === 'tarihMantik' ? { a: ad(nk.tablo, nk.a), b: ad(nk.tablo, nk.b) }
+    : nk.kod === 'ondalik' ? { ayirici: t(lang, 'ayr.' + nk.a) }
+    : nk.kod === 'tarihGunAyYerel' || nk.kod === 'tarihGunAyKarisik' ? { ulke: nk.ulke || '?', bicim: nk.b.replace(/[DMY]/g, c => lang === 'en' ? { D: 'DD', M: 'MM', Y: 'YYYY' }[c] : { D: 'GG', M: 'AA', Y: 'YYYY' }[c]) } : nk;
   return t(lang, 'not.' + nk.kod, p);
 }
 // Bütünlük kontrolünün adı: genel kontroller (anahtar, yetim, boş) tablo ve sütun adını seçilen sütun dilinde yazar

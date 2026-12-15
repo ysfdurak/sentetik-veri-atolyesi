@@ -54,6 +54,16 @@ test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı'
     assert.deepEqual((await readdir(hedefEn)).sort(), ['README.md', 'clean', 'dirty', 'recipe.json']);
     assert.deepEqual((await readdir(path.join(hedefEn, 'dirty', 'sql'))).sort(), ['warehouse_tsql_raw.sql']);
     assert.ok((await readdir(path.join(hedefEn, 'dirty'))).includes('error_key.csv'));
+    // 0.4.0: veri bölgesi. International yalnız e-ticarette; depo/İK için hata döner (sessizce Türkiye üretmez)
+    assert.match(l.text, /## eticaret \(bolge: intl\): E-ticaret · International/); assert.match(l.text, /depo[\s\S]*intl henüz yok/);
+    const io = await call('veri_onizle', { senaryo: 'eticaret', bolge: 'intl', boyut: 400, tohum: 2, dil: 'en', tablo: 'orders', satir: 2 });
+    assert.ok(!io.err, io.text); assert.match(io.text, /International/); assert.match(io.text, /\| order_id \| order_no \| customer_id \| country_code/); assert.match(io.text, /All integrity checks passed/);
+    const id = await call('veri_onizle', { senaryo: 'depo', bolge: 'intl', boyut: 2000 });
+    assert.ok(id.err && /intl/.test(id.text), id.text);
+    const hedefIntl = path.join(dir, 'intl');
+    assert.match((await call('veri_uret', { senaryo: 'eticaret', bolge: 'intl', boyut: 300, tohum: 4, kirlilik: 'hafif', hata_turleri: ['paraBirimi', 'ondalik'], dil: 'en', hedef: hedefIntl, bicimler: ['csv'] })).text, /Saved/);
+    assert.equal(JSON.parse(await readFile(path.join(hedefIntl, 'recipe.json'), 'utf8')).bolge, 'intl');
+    assert.ok((await readdir(path.join(hedefIntl, 'clean', 'csv'))).includes('exchange_rate.csv'));
     const s = await call('veri_sozlugu', { senaryo: 'ik', boyut: 50, dil: 'en' });
     assert.match(s.text, /# Synthetic Data Workshop: Human resources/); assert.match(s.text, /Labour|İş Kanunu|md\. 53/);
   } finally { await client.close(); }

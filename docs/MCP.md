@@ -42,7 +42,8 @@ npm test        # isteğe bağlı
 | `veri_uret` | `hedef` klasörüne README.md, tarif.json, `temiz/` ve `kirli/` altında seçilen biçimler (`bicimler`: csv, xlsx, sql, json; `diyalektler`) ve `hata_anahtari.csv` (`dil: "en"` ise `recipe.json`, `clean/`, `dirty/`, `error_key.csv`, `*_raw.sql`) | Yalnızca yeni klasör |
 | `veri_sozlugu` | Veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları | Hayır |
 
-Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`orta`/`buyuk` ya da sayı), `bas`/`bit` (YYYY-AA-GG, 2020-2027), `tohum`, `mevsim` (0, 1, 1.5), `ayar` (ör. `{ "iade": 10 }`), `kirlilik` (`yok`, `hafif`, `orta`, `agir`), `hata_turleri`, `dil` (`tr`/`en`, sütun adları ve belge dili).
+Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`orta`/`buyuk` ya da sayı), `bas`/`bit` (YYYY-AA-GG, 2020-2027), `tohum`, `mevsim` (0, 1, 1.5), `ayar` (ör. `{ "iade": 10 }`), `kirlilik` (`yok`, `hafif`, `orta`, `agir`), `hata_turleri`, `dil` (`tr`/`en`, sütun adları ve belge dili), `bolge` (`tr` Türkiye, varsayılan; `intl` International: altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; **şimdilik yalnız `eticaret`**, depo ve İK'da `intl` hata döner). Hata türleri bölgeye göredir (`senaryolari_listele`).
+
 
 ## Örnek sorular
 
@@ -50,7 +51,8 @@ Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`o
 - "Büyük boyutta 2026 depo verisini önizle (Tuzla'da gece vardiyası açık), toplama_gorevi'nden 5 satır göster."
 - "Veri klasörüne İK seti üret: 500 çalışan, işten ayrılma %25, kirli sürüm ağır, PostgreSQL ve Excel."
 - "Bu setin veri sözlüğünü İngilizce ver."
+- "International e-ticaret verisi üret (bolge: intl), İngilizce sütun adları, kirli sürümde yalnız para birimi ve ondalık karışması."
 
 ## English (short)
 
-A local stdio MCP server on the same core as the web app. Install with `cd mcp && npm install`, then add `node <repo>/mcp/server.mjs <allowed folder> [...]` to `claude_desktop_config.json`. Tools: `senaryolari_listele` (scenarios and settings), `veri_onizle` (generate in memory: counts, validation, first rows), `veri_uret` (write a NEW folder with CSV/Excel/SQL/JSON, answer key and data dictionary; never overwrites) and `veri_sozlugu` (data dictionary). Pass `dil: "en"` for English column names and texts.
+A local stdio MCP server on the same core as the web app. Install with `cd mcp && npm install`, then add `node <repo>/mcp/server.mjs <allowed folder> [...]` to `claude_desktop_config.json`. Tools: `senaryolari_listele` (scenarios and settings), `veri_onizle` (generate in memory: counts, validation, first rows), `veri_uret` (write a NEW folder with CSV/Excel/SQL/JSON, answer key and data dictionary; never overwrites) and `veri_sozlugu` (data dictionary). Pass `dil: "en"` for English column names and texts, and `bolge: "intl"` (e-commerce only for now) for the International dataset: six countries, local currencies with USD columns and an exchange rate table, English values.

@@ -15,7 +15,7 @@ test('i18n: TR ve EN aynı anahtarları ve yer tutucuları taşır', () => {
 });
 
 test('i18n: İngilizce metinde Türkçe harf yok (dil düğmesi ve kurgusal şirket adı dışında)', () => {
-  const izin = /Türkçe|Yıldız Ev & Yaşam/g;
+  const izin = /Türkçe|Türkiye|Yıldız Ev & Yaşam/g; // Türkiye: ülkenin resmî İngilizce adı (veri bölgesi)
   for (const [k, v] of [...Object.entries(DICT.en), ...Object.entries(TUR_ADLARI.en)]) assert.doesNotMatch(v.replace(izin, ''), /[çğıöşüÇĞİÖŞÜ]/, `${k}: ${v}`);
 });
 

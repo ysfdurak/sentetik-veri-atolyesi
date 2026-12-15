@@ -1,8 +1,8 @@
 // Sentetik Veri Atölyesi arayüzü. Ayarlar formdan bir "tarif" nesnesine çevrilir; üretim Worker'da yapılır.
 // Ekrana yazılan her değer esc() ile kaçışlanır.
 import { t as tt, turAdi, metin, notYaz, kontrolAdi } from './i18n.js';
-import { SENARYOLAR, tarifDuzelt, tarifSorunlari, varsayilanDonem } from './uret.js';
-import { TURLER, ORAN, SATIR_ORAN } from './kirlet.js';
+import { SENARYOLAR, tarifDuzelt, tarifSorunlari, varsayilanDonem, tanimAl, bolgeDestekli } from './uret.js';
+import { TUM_TURLER, bolgeTurleri, ORAN, SATIR_ORAN } from './kirlet.js';
 import { DIYALEKTLER, adCevir } from './disa.js';
 import { fmtH, yuzde, dosyaAdlari } from './paket.js';
 
@@ -10,8 +10,13 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* yok */ } }, sil(k) { try { localStorage.removeItem(k); } catch { /* yok */ } } };
 const qs = new URLSearchParams(location.search).get('lang');
-const S = { lang: qs === 'en' || qs === 'tr' ? qs : (store.get('sva.lang') || 'tr'), senaryo: 'eticaret', boyut: 'kucuk', ozel: null, mevsim: 1, kir: 'hafif', turler: new Set(TURLER), dil: 'tr', bicim: new Set(['csv', 'xlsx', 'sql']), diy: new Set(['tsql']), ozet: null, tab: 'onizleme', tablo: null, surum: 'temiz', anFiltre: '', req: 0, ayar: {}, bayat: false, paket: false };
+const S = { lang: qs === 'en' || qs === 'tr' ? qs : (store.get('sva.lang') || 'tr'), senaryo: 'eticaret', boyut: 'kucuk', ozel: null, mevsim: 1, kir: 'hafif', turler: new Set(TUM_TURLER), dil: 'tr', bolge: 'tr', bolgeElle: false, dilElle: false, bicim: new Set(['csv', 'xlsx', 'sql']), diy: new Set(['tsql']), ozet: null, tab: 'onizleme', tablo: null, surum: 'temiz', anFiltre: '', req: 0, ayar: {}, bayat: false, paket: false };
 const L = (k, p) => tt(S.lang, k, p);
+// Veri bölgesi ve sütun dili varsayılanı arayüz dilini izler (İngilizce → International, İngilizce sütunlar); kullanıcı elle
+// seçtiyse ya da ayarlar geri yüklendiyse dil düğmesi bunları değiştirmez. Bölge yalnız destekli senaryoda etkindir.
+const dilVarsayilan = () => { if (!S.bolgeElle) S.bolge = S.lang === 'en' ? 'intl' : 'tr'; if (!S.dilElle) S.dil = S.lang === 'en' ? 'en' : 'tr'; };
+dilVarsayilan();
+const bolgeEtkin = () => bolgeDestekli(S.senaryo) ? S.bolge : 'tr';
 const sayi = (n, d = 0) => Number(n).toLocaleString(S.lang === 'en' ? 'en-US' : 'tr-TR', { maximumFractionDigits: d });
 
 // --- form ---
@@ -22,8 +27,11 @@ function seg(el, items, cur, name) {
 function cizForm() {
   document.documentElement.lang = S.lang;
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = L(el.dataset.i18n);
-  document.title = `${L('brand')} · ${S.lang === 'tr' ? 'Türkiye\'ye uygun, tutarlı sentetik veri setleri' : 'Consistent synthetic datasets for Turkey'}`;
-  const tn = SENARYOLAR[S.senaryo].tanim;
+  document.title = `${L('brand')} · ${S.lang === 'tr' ? 'Türkiye\'ye uygun ya da uluslararası, tutarlı sentetik veri setleri' : 'Consistent synthetic datasets for Türkiye or an international company'}`;
+  const bolge = bolgeEtkin(), tn = tanimAl(S.senaryo, bolge), destek = bolgeDestekli(S.senaryo);
+  // bölge seçimi yalnız International'ı tamamlanmış senaryoda açık (diğerlerinde International düğmesi kapalı ve nedeni yazılı)
+  $('bolge').innerHTML = ['tr', 'intl'].map(b => { const on = b === bolge, kapali = b === 'intl' && !destek; return `<button type="button" role="radio" class="segb" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-bolge="${b}"${kapali ? ' disabled aria-describedby="bolgeYok"' : ''}>${esc(L('bolge.' + b))}</button>`; }).join('');
+  $('bolgeIpucu').hidden = !destek; $('bolgeYok').hidden = destek;
   $('senaryolar').innerHTML = Object.values(SENARYOLAR).map(({ tanim: x }) => `<button type="button" role="radio" class="kart" aria-checked="${x.id === S.senaryo}" tabindex="${x.id === S.senaryo ? 0 : -1}" data-senaryo="${esc(x.id)}"><b>${esc(x.ad[S.lang])}</b><span>${esc(x.ozet[S.lang])}</span></button>`).join('');
   seg($('boyut'), ['kucuk', 'orta', 'buyuk', 'ozel'].map(b => [b, b === 'ozel' ? esc(L('boyut.ozel')) : `${esc(L('boyut.' + b))}<small>${sayi(tn.boyut[b])} ${esc(tn.ana[S.lang])}</small>`]), S.boyut, 'boyut');
   $('ozelKutu').hidden = S.boyut !== 'ozel'; $('ozelEtiket').textContent = tn.ana[S.lang]; $('ozelSayi').max = String(anaMax());
@@ -34,7 +42,7 @@ function cizForm() {
   const yz = v => yuzde(v, S.lang);
   $('kirIpucu').textContent = L('ay.kirIpucu', { h: yz(ORAN.hafif), o: yz(ORAN.orta), a: yz(ORAN.agir), kh: yz(SATIR_ORAN.hafif), ko: yz(SATIR_ORAN.orta), ka: yz(SATIR_ORAN.agir) });
   $('kirIpucu').hidden = S.kir === 'yok';
-  $('turler').innerHTML = TURLER.map(x => `<label><input type="checkbox" data-tur="${x}"${S.turler.has(x) ? ' checked' : ''}> ${esc(turAdi(x, S.lang))}</label>`).join('');
+  $('turler').innerHTML = bolgeTurleri(bolge).map(x => `<label><input type="checkbox" data-tur="${x}"${S.turler.has(x) ? ' checked' : ''}> ${esc(turAdi(x, S.lang))}</label>`).join('');
   seg($('dil'), ['tr', 'en'].map(d => [d, esc(L('dil.' + d))]), S.dil, 'dil');
   $('bicimler').innerHTML = [['csv', 'CSV'], ['xlsx', 'Excel'], ['sql', 'SQL'], ['json', 'JSON']].map(([v, l]) => `<label><input type="checkbox" data-bicim="${v}"${S.bicim.has(v) ? ' checked' : ''}> ${l}</label>`).join('');
   $('diyalektler').hidden = !S.bicim.has('sql');
@@ -80,12 +88,13 @@ const anaMax = () => { const tn = SENARYOLAR[S.senaryo].tanim; return Math.floor
 // Formun ham değerleri (yazıldığı gibi): doğrulama bunlara bakar, üretim tarifDuzelt'ten geçmiş hâlini kullanır
 function formHam() {
   const ayar = {}; for (const el of document.querySelectorAll('[data-ayar]')) ayar[el.dataset.ayar] = el.value;
-  return { senaryo: S.senaryo, boyut: S.boyut === 'ozel' ? $('ozelSayi').value : S.boyut, bas: $('bas').value, bit: $('bit').value, tohum: $('tohum').value, mevsim: S.mevsim, ayar, kirlilik: { duzey: S.kir, turler: [...S.turler] }, dil: S.dil };
+  const bolge = bolgeEtkin(), liste = bolgeTurleri(bolge);
+  return { senaryo: S.senaryo, bolge, boyut: S.boyut === 'ozel' ? $('ozelSayi').value : S.boyut, bas: $('bas').value, bit: $('bit').value, tohum: $('tohum').value, mevsim: S.mevsim, ayar, kirlilik: { duzey: S.kir, turler: liste.filter(x => S.turler.has(x)) }, dil: S.dil };
 }
 function tarif(h = formHam()) { return tarifDuzelt({ ...h, boyut: S.boyut === 'ozel' ? Number(h.boyut) : h.boyut, tohum: Number(h.tohum) }); }
 // Sorunu ekrandaki alanın adıyla anlatır
 function sorunMetni(p, senaryo = S.senaryo) {
-  const tn = (SENARYOLAR[senaryo] || SENARYOLAR.eticaret).tanim;
+  const tn = tanimAl(senaryo, bolgeEtkin());
   if (p.kod === 'donem' || p.kod === 'donemYil') return L('err.' + p.kod);
   if (p.kod === 'donemKisa') return L('v.donemKisa.' + p.senaryo, { enAz: p.enAz });
   if (p.kod === 'tarih') return L('v.tarih', { alan: L(p.alan === 'bas' ? 'ay.bas' : 'ay.bit') });
@@ -99,7 +108,7 @@ function alanIsaretle(sorunlar) {
 }
 // Sonuç, formdaki ayarlarla üretilmediyse "eski"dir: indirme kapanır, üstte uyarı çıkar (sütun dili ve biçimler indirmede
 // uygulandığı için bayatlatmaz)
-const tarifImza = t => JSON.stringify([t.senaryo, t.boyut, t.bas, t.bit, t.tohum, t.mevsim, t.ayar, t.kirlilik.duzey, t.kirlilik.duzey === 'yok' ? null : [...(t.kirlilik.turler || TURLER)].sort()]);
+const tarifImza = t => JSON.stringify([t.senaryo, t.bolge, t.boyut, t.bas, t.bit, t.tohum, t.mevsim, t.ayar, t.kirlilik.duzey, t.kirlilik.duzey === 'yok' ? null : [...(t.kirlilik.turler || bolgeTurleri(t.bolge))].sort()]);
 function bayatKontrol() {
   if (!S.ozet) return;
   const h = formHam();
@@ -110,7 +119,9 @@ function bayatKontrol() {
 function tarifUygula(t0) {
   const t = tarifDuzelt(t0);
   S.senaryo = t.senaryo; S.boyut = typeof t.boyut === 'number' ? 'ozel' : t.boyut; S.mevsim = t.mevsim; S.kir = t.kirlilik.duzey; S.dil = t.dil; S.ayar = t.ayar;
-  S.turler = new Set(t.kirlilik.turler || TURLER);
+  // tarifte bölge yoksa (0.4.0 öncesi) Türkiye: eski tarif aynı veriyi verir
+  S.bolge = t.bolge; S.bolgeElle = true; S.dilElle = true;
+  S.turler = new Set(t.kirlilik.turler || TUM_TURLER);
   $('ozelSayi').value = typeof t.boyut === 'number' ? t.boyut : '';
   $('bas').value = t.bas; $('bit').value = t.bit; $('tohum').value = t.tohum; sonVarsayilan = null;
   cizForm();
@@ -154,7 +165,7 @@ function cizSonuc() {
   $('ozetBaslik').textContent = L('sum.ok', { tablo: o.tablolar.length, satir: sayi(o.toplam) });
   const ihlal = o.kontrol.filter(k => k.ihlal).length, sapma = o.hedefler.filter(x => !hedefTutuyor(x)).length;
   $('ozetMetin').textContent = [ihlal ? L('sum.ihlal', { n: ihlal }) : L('sum.temiz'), sapma ? L(sapma === 1 ? 'sum.sapma1' : 'sum.sapmaN', { n: sapma }) : '', o.kirli ? L('sum.kirli', { n: sayi(o.kirli.toplam) }) : '', o.kirli && o.kirli.olcek < 1 ? L('sum.olcek', { n: sayi(o.kirli.sinir), k: o.kirli.olcek.toLocaleString(S.lang === 'en' ? 'en-US' : 'tr-TR', { maximumSignificantDigits: 3 }) }) : '', o.kirli && o.kirli.sinirda ? L('sum.sinirda', { n: sayi(o.kirli.sinir) }) : ''].filter(Boolean).join(' ');
-  $('ozetSure').textContent = `${o.tanim.ad[S.lang]} · ${o.tarif.bas} → ${o.tarif.bit} · ${L('sum.sure', { ms: sayi(o.sure), tohum: o.tarif.tohum })}`;
+  $('ozetSure').textContent = `${o.tanim.ad[S.lang]}${o.tarif.bolge === 'intl' ? ' · ' + L('bolge.intl') : ''} · ${o.tarif.bas} → ${o.tarif.bit} · ${L('sum.sure', { ms: sayi(o.sure), tohum: o.tarif.tohum })}`;
   $('indirMsg').textContent = ''; $('indirMsg').classList.remove('uyari');
   $('sonucaGit').hidden = false; $('sonucaGit').textContent = L('sonucaGit', { ozet: L('sum.ok', { tablo: o.tablolar.length, satir: sayi(o.toplam) }) });
   cizTabs(); cizPanel();
@@ -256,7 +267,7 @@ function egilim() {
   s += `<polyline class="cizgi" points="${e.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}"/>`;
   const sik = Math.ceil(e.length / 12);
   e.forEach((p, i) => { s += `<circle class="nk" cx="${x(i)}" cy="${y(p[1])}" r="${eg.gunluk && e.length > 40 ? 2 : 3}"><title>${esc(p[0])}: ${sayi(p[1])}</title></circle>`; if (e.length <= 14 || i % sik === 0) s += `<text class="eks" x="${x(i)}" y="${H - P.b + 16}" text-anchor="middle">${esc(etiket(p[0]))}</text>`; });
-  const sen = S.ozet.tarif.senaryo, not = eg.gunluk ? 'eg.notGun' : sen !== 'ik' && S.ozet.tarif.mevsim === 0 ? 'eg.notDuz' : sen === 'eticaret' ? 'eg.not' : 'eg.not.' + sen;
+  const sen = S.ozet.tarif.senaryo, not = eg.gunluk ? 'eg.notGun' : sen !== 'ik' && S.ozet.tarif.mevsim === 0 ? 'eg.notDuz' : sen === 'eticaret' ? (S.ozet.tarif.bolge === 'intl' ? 'eg.not.intl' : 'eg.not') : 'eg.not.' + sen;
   // S69: grafiğin değerleri klavye ve ekran okuyucu için tablo olarak da var
   const tablo = `<details class="egtablo"><summary>${esc(L('eg.tablo'))}</summary><div class="tablo dar" tabindex="0"><table><thead><tr><th>${esc(L('eg.donem'))}</th><th>${esc(olcu)}</th></tr></thead><tbody>${e.map(p => `<tr><td>${esc(p[0])}</td><td class="say">${sayi(p[1])}</td></tr>`).join('')}</tbody></table></div></details>`;
   return `<h3 class="fs16">${esc(baslik)}</h3><div class="egbox">${s}</svg></div><p class="muted fs13">${esc(L(not))}</p>${tablo}`;
@@ -293,14 +304,15 @@ document.addEventListener('click', (ev) => {
   const kb = ev.target.closest('.kirb'); if (kb) { kirBilgi(kb); return; }
   if (ev.target.closest('#yenidenBtn')) { S.kullanici = true; uret(); return; }
   if (ev.target.closest('#erSigdir')) { S.erSigdir = $('erSigdir').getAttribute('aria-pressed') !== 'true'; erDurum(); return; }
-  const el = ev.target.closest('[data-senaryo],[data-boyut],[data-mevsim],[data-kir],[data-dil],[data-tab],[data-surum],[data-anfiltre]');
+  const el = ev.target.closest('[data-senaryo],[data-bolge],[data-boyut],[data-mevsim],[data-kir],[data-dil],[data-tab],[data-surum],[data-anfiltre]');
   if (!el) return;
   const d = el.dataset;
   if (d.senaryo) { if (S.senaryo !== d.senaryo) { S.senaryo = d.senaryo; S.ayar = {}; donemYaz(); } cizForm(); return; }
   if (d.boyut) { S.boyut = d.boyut; if (d.boyut === 'ozel' && !$('ozelSayi').value) $('ozelSayi').value = SENARYOLAR[S.senaryo].tanim.boyut.kucuk; donemYaz(false); cizForm(); if (d.boyut === 'ozel') $('ozelSayi').focus(); return; }
+  if (d.bolge) { if (el.disabled) return; if (S.bolge !== d.bolge || bolgeEtkin() !== d.bolge) { S.bolge = d.bolge; S.ayar = {}; } S.bolgeElle = true; cizForm(); return; }
   if (d.mevsim) { S.mevsim = +d.mevsim; cizForm(); return; }
   if (d.kir) { S.kir = d.kir; cizForm(); return; }
-  if (d.dil) { S.dil = d.dil; cizForm(); if (S.ozet) cizPanel(); return; }
+  if (d.dil) { S.dil = d.dil; S.dilElle = true; cizForm(); if (S.ozet) cizPanel(); return; }
   if (d.tab) { S.tab = d.tab; cizTabs(); cizPanel(); $('tab-' + S.tab).focus(); return; }
   if (d.surum) { S.surum = d.surum; cizPanel(); return; }
   if (d.anfiltre !== undefined) { S.anFiltre = d.anfiltre; cizPanel(); return; }
@@ -360,7 +372,9 @@ $('tarifDosya').addEventListener('change', async ev => {
 $('langSwitch').addEventListener('click', () => {
   S.lang = S.lang === 'tr' ? 'en' : 'tr'; store.set('sva.lang', S.lang);
   const u = new URL(location.href); u.searchParams.set('lang', S.lang); history.replaceState(null, '', u);
-  cizForm(); if (S.ozet) { cizSonuc(); bayatKontrol(); }
+  // bölge ve sütun dili elle seçilmediyse yeni dilin varsayılanına geçer; sonuç bu yüzden eskidiyse yeniden üretilir
+  const once = bolgeEtkin(); dilVarsayilan(); if (bolgeEtkin() !== once) S.ayar = {};
+  cizForm(); if (S.ozet) { cizSonuc(); bayatKontrol(); if (S.bayat && bolgeEtkin() !== once) uret(); }
 });
 
 $('tabs').addEventListener('scroll', tabDevam, { passive: true });

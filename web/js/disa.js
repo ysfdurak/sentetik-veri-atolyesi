@@ -27,7 +27,9 @@ export function csv(t, { ayirici = ';', ondalik = 'virgul', dil = 'tr', bom = tr
 // --- Excel ---
 const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kolon = i => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-const STIL = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE8EC"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const STIL0 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE8EC"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+// 'kur' sütunu (4 ondalık) olan kitapta altıncı biçim eklenir; diğer kitaplar (Türkiye bölgesi) bayt bayt aynı kalır
+const STIL_KUR = STIL0.replace('<numFmts count="2">', '<numFmts count="3"><numFmt numFmtId="166" formatCode="0.0000"/>').replace('<cellXfs count="5">', '<cellXfs count="6">').replace('</cellXfs>', '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>');
 // ISO tarih → Excel seri sayısı (1900 sistemi; 1900-03-01 sonrası için doğru)
 const seri = s => { const ms = Date.parse(s.length > 10 ? s.replace(' ', 'T') + 'Z' : s + 'T00:00:00Z'); return Number.isFinite(ms) ? Math.round((ms / 86400000 + 25569) * 86400) / 86400 : null; };
 function sayfaXml(t, dil) {
@@ -39,7 +41,7 @@ function sayfaXml(t, dil) {
     for (let ci = 0; ci < r.length; ci++) {
       const v = r[ci]; if (v == null || v === '') continue;
       const ref = kolon(ci) + n, tur = turler[ci];
-      if (typeof v === 'number' && Number.isFinite(v)) { x += `<c r="${ref}"${tur === 'dec' ? ' s="4"' : ''}><v>${v}</v></c>`; continue; }
+      if (typeof v === 'number' && Number.isFinite(v)) { x += `<c r="${ref}"${tur === 'dec' ? ' s="4"' : tur === 'kur' ? ' s="5"' : ''}><v>${v}</v></c>`; continue; }
       if ((tur === 'date' || tur === 'datetime') && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) { const sv = seri(v); if (sv != null) { x += `<c r="${ref}" s="${tur === 'date' ? 2 : 3}"><v>${sv}</v></c>`; continue; } }
       x += `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
     }
@@ -58,7 +60,7 @@ export async function xlsx(JSZip, tablolar, dil = 'tr') {
   z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
   z.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${adlar.map((n, i) => `<sheet name="${xesc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
   z.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${adlar.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${adlar.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
-  z.file('xl/styles.xml', STIL);
+  z.file('xl/styles.xml', tablolar.some(t => t.sutunlar.some(c => c.tur === 'kur')) ? STIL_KUR : STIL0);
   tablolar.forEach((t, i) => z.file(`xl/worksheets/sheet${i + 1}.xml`, sayfaXml(t, dil)));
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
 }
@@ -66,6 +68,7 @@ export async function xlsx(JSZip, tablolar, dil = 'tr') {
 // --- SQL ---
 const TIP = {
   int: { tsql: 'INT', postgres: 'INTEGER', mysql: 'INT', oracle: 'NUMBER(10)', bigquery: 'INT64', sqlite: 'INTEGER' },
+  kur: { tsql: 'DECIMAL(12,4)', postgres: 'NUMERIC(12,4)', mysql: 'DECIMAL(12,4)', oracle: 'NUMBER(12,4)', bigquery: 'NUMERIC', sqlite: 'REAL' },
   dec: { tsql: 'DECIMAL(14,2)', postgres: 'NUMERIC(14,2)', mysql: 'DECIMAL(14,2)', oracle: 'NUMBER(14,2)', bigquery: 'NUMERIC', sqlite: 'REAL' },
   text: { tsql: 'NVARCHAR(200)', postgres: 'VARCHAR(200)', mysql: 'VARCHAR(200)', oracle: 'VARCHAR2(200 CHAR)', bigquery: 'STRING', sqlite: 'TEXT' },
   date: { tsql: 'DATE', postgres: 'DATE', mysql: 'DATE', oracle: 'DATE', bigquery: 'DATE', sqlite: 'TEXT' },
@@ -77,7 +80,7 @@ const BATCH = { tsql: 500, postgres: 1000, mysql: 1000, oracle: 100, bigquery: 1
 export function sqlDeger(v, tur, d) {
   if (v == null) return 'NULL';
   if (tur === 'bool') return d === 'postgres' || d === 'bigquery' ? (v ? 'TRUE' : 'FALSE') : (v ? '1' : '0');
-  if ((tur === 'int' || tur === 'dec') && typeof v === 'number' && Number.isFinite(v)) return String(v);
+  if ((tur === 'int' || tur === 'dec' || tur === 'kur') && typeof v === 'number' && Number.isFinite(v)) return String(v);
   let s = String(v).replace(/'/g, "''");
   if (d === 'mysql' || d === 'bigquery') s = s.replace(/\\/g, '\\\\');
   if (tur === 'date') return d === 'oracle' || d === 'bigquery' ? `DATE '${s}'` : `'${s}'`;

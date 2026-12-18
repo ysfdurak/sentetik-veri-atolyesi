@@ -97,7 +97,7 @@ export function sozlukMd(sonuc, { bic, diy, dil, lang = dil, notlar = [] }) {
     A.push(`| ${L('pk.sutun')} | ${L('pk.tur')} | ${L('pk.anahtar')} | ${L('pk.aciklama')} |`, '|---|---|---|---|');
     for (const c of t.sutunlar) {
       const fk = c.fk ? (([ft, fc]) => `FK → ${md(n(ft))}.${md(n(ft, fc))}`)(c.fk.split('.')) : '';
-      A.push(`| ${md(n(t.ad, c.ad))} | ${c.tur}${c.bos ? ' (null)' : ''} | ${c.pk ? 'PK' : ''}${fk} | ${md(metin(c.aciklama, lang))}${c.sonra ? ` ${L('pk.sonra', { c: n(t.ad, c.sonra) })}` : ''} |`);
+      A.push(`| ${md(n(t.ad, c.ad))} | ${c.tur}${c.bos ? (lang === 'en' ? ' (nullable)' : ' (boş olabilir)') : ''} | ${c.pk ? 'PK' : ''}${fk} | ${md(metin(c.aciklama, lang))}${c.sonra ? ` ${L('pk.sonra', { c: n(t.ad, c.sonra) })}` : ''} |`);
     }
     A.push('');
   }

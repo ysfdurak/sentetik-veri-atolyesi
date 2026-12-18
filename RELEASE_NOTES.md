@@ -1,5 +1,15 @@
 # Sürüm notları
 
+## Yayınlanmamış (ön test, 18 Aralık 2026)
+
+Üretilen veri değişmez (aynı tohum aynı bayt). Yalnız tarif doğrulaması:
+- **Tarif dosyasında düz metin kirlilik (`"kirlilik": "agir"`, MCP'deki gibi) ya da bilinmeyen sütun dili sessizce "hafif" / Türkçe olmuyor;** "Tarif yüklenmedi" iletisi doğru biçimi söyler (`{ "duzey": "agir" }`). İndirilen `tarif.json` zaten doğru biçimde, etkilenmez.
+- **Senaryo adı `"toString"`, `"constructor"` gibi bir ad olan tarif sayfayı sessizce durdurmuyor,** "Bilinmeyen senaryo" der.
+- **İçi `null` ya da dizi olan tarif dosyası** sayfayı durdurmuyor, "Tarif dosyasının biçimi tanınmadı" der (hoyrat testi buldu).
+- Veri sözlüğünde (README ve "Veri sözlüğü" sekmesi) boş olabilen sütunun türü `int (null)` yerine `int (boş olabilir)` / `int (nullable)` yazılır.
+- **Hoyrat kullanıcı testi eklendi** (`tests/ekran/hoyrat.py`, `hoyrat.json`, haftalık `.github/workflows/hoyrat.yml`): her ekranda absürt yazı, bozuk/dev/sahte tarif dosyası, art arda basma, tohumlu rastgele hareket.
+- Testler: `tests/on-test-18-ara.test.mjs`, `tests/arayuz_test.py` (Ön test maddeleri).
+
 ## 0.5.1 · 15 Aralık 2026 (Türkiye depo: personel tarihleri düzeltmesi)
 
 **Aynı tohum bu sürümde depo senaryosunda N personel satırında farklı tarih verir:** varsayılan tohumla Küçük'te 2, Orta'da 1, Büyük'te 2 satır (tohuma göre değişir; taranan 45 tohum × boyut bileşiminde 0-4); başka hiçbir tablo, sütun ya da satır değişmez. Değişen yalnız `personel.ise_giris` ve `personel.isten_cikis` (temiz ve kirli kopyada aynı satırlar); satır sayıları, görevler, hatalar, hedefler ve cevap anahtarı 0.5.0 ile bayt bayt aynı (testte 0.5.0 koduyla alınmış "bu iki sütun hariç" anlık görüntüsüyle denetlenir). E-ticaret, İK ve International bölgesi değişmedi. `tarif.json` içindeki `surum` alanı 0.5.1.

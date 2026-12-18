@@ -1,0 +1,13 @@
+{
+ "diller": {"tr": "?lang=tr"},
+ "bekle_ms": 2500,
+ "duzen": [
+  {"ad": "form ve önizleme"},
+  {"ad": "depo, kirli", "adimlar": [{"js": "() => [...document.querySelectorAll('[role=radio]')].find(e => e.textContent.startsWith('Depo'))?.click()"}, {"tikla": "#uretBtn"}, {"bekle": 4000}]},
+  {"ad": "cevap anahtarı", "adimlar": [{"tikla": "#uretBtn"}, {"bekle": 4000}, {"tikla": "#tab-anahtar"}]}
+ ],
+ "hoyrat": {
+  "haric": "#varsayilanBtn",
+  "dosya": [{"ad": "tarif yükle", "sec": "#tarifYukle", "kabul": "json"}]
+ }
+}

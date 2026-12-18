@@ -1,0 +1,85 @@
+{
+ "diller": {
+  "tr": "?lang=tr",
+  "en": "?lang=en"
+ },
+ "dil_dugmesi": "#langSwitch",
+ "gorunum": [
+  390,
+  844
+ ],
+ "bekle_ms": 900,
+ "hazirla": [
+  {
+   "js": "async () => { document.querySelector('#uretBtn').click(); for (let i = 0; i < 120 && !document.querySelector('#tabs [data-tab]'); i++) await new Promise(r => setTimeout(r, 250)); if (!document.querySelector('#tabs [data-tab]')) throw new Error('veri üretilmedi'); }"
+  }
+ ],
+ "duzen": [
+  "#ayar",
+  {
+   "sayfa": "#tab-onizleme",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('[data-tab=onizleme]').click()"
+    },
+    {
+     "bekle": 300
+    }
+   ]
+  },
+  {
+   "sayfa": "#tab-iliski",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('[data-tab=iliski]').click()"
+    },
+    {
+     "bekle": 300
+    }
+   ]
+  },
+  {
+   "sayfa": "#tab-egilim",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('[data-tab=egilim]').click()"
+    },
+    {
+     "bekle": 300
+    }
+   ]
+  },
+  {
+   "sayfa": "#tab-dogrulama",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('[data-tab=dogrulama]').click()"
+    },
+    {
+     "bekle": 300
+    }
+   ]
+  },
+  {
+   "sayfa": "#tab-sozluk",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('[data-tab=sozluk]').click()"
+    },
+    {
+     "bekle": 300
+    }
+   ]
+  }
+ ],
+ "yok": {
+  "esit": "Sayı eşitliği (özet, sekme rozeti, doğrulama, cevap anahtarı satırı) Node testlerinde kendi üretimden denetlenir (tests/tarama-bulgulari.test.mjs, tests/kalan-maddeler.test.mjs).",
+  "dil": "TR/EN eşitliği tests/arayuz_test.py ve tests/i18n.test.mjs'te.",
+  "gecersiz": "Geçersiz dönem, boyut, tohum ve ayar iletileri tests/arayuz_test.py ve tests/on-test-18-ara.test.mjs'te.",
+  "taslak": "Serbest metin alanı yok; ayarlar tarif dosyasıyla kaydedilir (arayuz_test).",
+  "bos": "Kaydedilen kayıt yok; varsayılan tarifle üretim geçerli bir iştir.",
+  "dosya": "İndirilen zip'in içi Node testlerinde açılıp denetlenir (tests/core.test.mjs, tests/mcp.test.mjs).",
+  "rastgele": "Rastgele yürüyüş hoyrat testinin maymun bölümünde (tests/ekran/hoyrat.py).",
+  "duzen_anahtar": "Cevap anahtarı sekmesi bilerek NULL gösterir (kirli değer SQL NULL); ortak şablonun 'ekranda kalmış artık' denetiminde hariç tutma yok, bu sekme düzen listesine alınmadı (tests/arayuz_test.py bu sekmeyi açıyor)."
+ }
+}

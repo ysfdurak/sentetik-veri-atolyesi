@@ -15,8 +15,10 @@ export const SENARYOLAR = { eticaret, depo, ik };
 // International yalnız burada modülü olan senaryolarda açıktır (0.5.0: üç senaryonun üçünde).
 export const BOLGELER = ['tr', 'intl'];
 export const INTL = { eticaret: eticaretIntl, depo: depoIntl, ik: ikIntl };
-export const bolgeDestekli = sen => !!INTL[sen];
-export const senaryoModul = (sen, bolge) => (bolge === 'intl' && INTL[sen]) || SENARYOLAR[sen] || SENARYOLAR.eticaret;
+// Ad nesnenin kendi alanı olmalı: "toString", "constructor" gibi adlar Object.prototype'tan işlev döndürüp çökertiyordu (ön test, 18 Aralık 2026)
+const senaryoVar = sen => typeof sen === 'string' && Object.hasOwn(SENARYOLAR, sen);
+export const bolgeDestekli = sen => typeof sen === 'string' && Object.hasOwn(INTL, sen);
+export const senaryoModul = (sen, bolge) => (bolge === 'intl' && bolgeDestekli(sen) && INTL[sen]) || (senaryoVar(sen) && SENARYOLAR[sen]) || SENARYOLAR.eticaret;
 export const tanimAl = (sen, bolge) => senaryoModul(sen, bolge).tanim;
 export const SURUM = '0.5.1';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
@@ -33,7 +35,7 @@ export function anaSinir(senaryo, sinir = SINIR.tarayici) {
 // Varsayılan dönem: senaryonun dönemi; depo senaryosunda boyuta bağlı (S15/S16: Küçük 1 ay, Orta 3 ay, Büyük 6 ay).
 // Özel boyut, hacmi ona en yakın hazır boyutun dönemini alır (tanımın üstündeyse en büyüğünü).
 export function varsayilanDonem(senaryo, boyut) {
-  const tn = (SENARYOLAR[senaryo] || SENARYOLAR.eticaret).tanim, db = tn.donemBoyut;
+  const tn = (senaryoVar(senaryo) ? SENARYOLAR[senaryo] : SENARYOLAR.eticaret).tanim, db = tn.donemBoyut;
   if (!db) return tn.donem;
   if (db[boyut]) return db[boyut];
   const n = Number(boyut);
@@ -44,7 +46,7 @@ export function varsayilanDonem(senaryo, boyut) {
 // En kısa dönem (S33): e-ticaret 1 ay (teslim + 14 günlük iade), depo 1 hafta, İK 3 ay. bitis >= bas + süre - 1 gün.
 // "1 ay": 2026-02-01 → 2026-02-28 yeter; ay sonu taşarsa ayın son gününe kısılır (01-31 + 1 ay = 02-28).
 export function enKisaBitis(senaryo, bas) {
-  const k = (SENARYOLAR[senaryo] || SENARYOLAR.eticaret).tanim.enKisa; if (!k) return bas;
+  const k = (senaryoVar(senaryo) ? SENARYOLAR[senaryo] : SENARYOLAR.eticaret).tanim.enKisa; if (!k) return bas;
   const d = new Date(bas + 'T00:00:00Z');
   if (k.ay) { const y = d.getUTCFullYear(), m = d.getUTCMonth() + k.ay, gun = d.getUTCDate(); const son = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d.setUTCDate(1); d.setUTCMonth(m); d.setUTCDate(Math.min(gun, son)); }
   if (k.gun) d.setUTCDate(d.getUTCDate() + k.gun);
@@ -56,7 +58,7 @@ export function enKisaBitis(senaryo, bas) {
 // YYYY-AA-GG ve takvimde gerçekten olan bir gün (2025-02-30 gibi değerler varsayılana düşer)
 const gecerliTarih = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && (d => !isNaN(d) && d.toISOString().slice(0, 10) === v)(new Date(v + 'T00:00:00Z'));
 export function tarifDuzelt(t = {}) {
-  const sen = SENARYOLAR[t.senaryo] ? t.senaryo : 'eticaret';
+  const sen = senaryoVar(t.senaryo) ? t.senaryo : 'eticaret';
   const bolge = t.bolge === 'intl' && bolgeDestekli(sen) ? 'intl' : 'tr';
   const tn = tanimAl(sen, bolge);
   const boyut = typeof t.boyut === 'number' ? t.boyut : (tn.boyut[t.boyut] ? t.boyut : 'kucuk');
@@ -83,8 +85,8 @@ const tamSayi = v => { if (typeof v === 'string' && v.trim() === '') return NaN;
 export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
   const out = [];
   if (!t || typeof t !== 'object' || Array.isArray(t)) return [{ kod: 'bicim' }];
-  if (!bosMu(t.senaryo) && !SENARYOLAR[t.senaryo]) { out.push({ kod: 'senaryo', deger: String(t.senaryo).slice(0, 40) }); return out; }
-  const sen = SENARYOLAR[t.senaryo] ? t.senaryo : 'eticaret';
+  if (!bosMu(t.senaryo) && !senaryoVar(t.senaryo)) { out.push({ kod: 'senaryo', deger: String(t.senaryo).slice(0, 40) }); return out; }
+  const sen = senaryoVar(t.senaryo) ? t.senaryo : 'eticaret';
   if (!bosMu(t.bolge) && !BOLGELER.includes(t.bolge)) out.push({ kod: 'bolge', alan: 'bolge', deger: String(t.bolge).slice(0, 20) });
   else if (t.bolge === 'intl' && !bolgeDestekli(sen)) out.push({ kod: 'bolgeSenaryo', alan: 'bolge', senaryo: sen });
   const bolge = t.bolge === 'intl' && bolgeDestekli(sen) ? 'intl' : 'tr', tn = tanimAl(sen, bolge);
@@ -113,8 +115,11 @@ export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
     const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v);
     if (!Number.isFinite(n) || n < a.min || n > a.max) out.push({ kod: 'ayar', alan: 'ayar.' + a.id, ayar: a.id, min: a.min, max: a.max });
   }
+  if (!bosMu(t.dil) && !['tr', 'en'].includes(t.dil)) out.push({ kod: 'dil', alan: 'dil', deger: String(t.dil).slice(0, 20) });
   const kir = t.kirlilik;
-  if (kir && typeof kir === 'object') {
+  // MCP'deki gibi düz metin ("agir") ya da dizi verilen düzey sessizce "hafif"e dönüyordu: tarif dosyasında { duzey, turler } beklenir
+  if (!bosMu(kir) && (typeof kir !== 'object' || Array.isArray(kir))) out.push({ kod: 'kirlilikBicim', alan: 'kirlilik', deger: String(kir).slice(0, 20) });
+  if (kir && typeof kir === 'object' && !Array.isArray(kir)) {
     if (!bosMu(kir.duzey) && !DUZEYLER.includes(kir.duzey)) out.push({ kod: 'kirlilik', alan: 'kirlilik' });
     if (Array.isArray(kir.turler)) {
       const liste = bolgeTurleri(bolge), bilinmeyen = kir.turler.filter(x => !liste.includes(x));

@@ -365,7 +365,8 @@ $('tarifDosya').addEventListener('change', async ev => {
   try { if (f.size > 100000) throw 0; j = JSON.parse(await f.text()); } catch { hata(L('err.tarif')); return; }
   // geçersiz tarif sessizce düzeltilip üretilmez: sorunlar listelenir, form değişmez
   const sorun = tarifSorunlari(j);
-  if (sorun.length) { hata(L('err.tarifSorun', { liste: sorun.map(p => sorunMetni(p, j.senaryo)).join(' ') })); return; }
+  // "null" da geçerli JSON'dur: j.senaryo okunurken sayfa duruyordu, ileti çıkmıyordu (hoyrat, 18 Aralık 2026)
+  if (sorun.length) { hata(L('err.tarifSorun', { liste: sorun.map(p => sorunMetni(p, j?.senaryo)).join(' ') })); return; }
   if (Array.isArray(j.bicimler)) S.bicim = new Set(j.bicimler.filter(x => ['csv', 'xlsx', 'sql', 'json'].includes(x))); if (Array.isArray(j.diyalektler)) S.diy = new Set(j.diyalektler.filter(x => DIYALEKTLER.includes(x)));
   tarifUygula(j); S.kullanici = true; uret();
 });

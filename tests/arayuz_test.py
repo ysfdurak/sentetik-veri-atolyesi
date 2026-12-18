@@ -168,6 +168,11 @@ def main():
         kontrol('S34 bilinmeyen senaryolu tarif yüklenmez', 'Bilinmeyen senaryo: uzay' in metin(page, '#hata') and page.get_attribute('[data-senaryo="eticaret"]', 'aria-checked') == 'true', metin(page, '#hata'))
         tarif_yukle(page, d, 'depo.json', {'senaryo': 'depo', 'ayar': {'verim': 5000}})
         kontrol('S34 aralık dışı ayarlı tarif yüklenmez', 'Saatlik toplama' in metin(page, '#hata') and '30 ile 200' in metin(page, '#hata'), metin(page, '#hata'))
+        # Ön test (18 Aralık 2026): tarif nesnesi olmayan JSON, Object.prototype adlı senaryo, düz metin kirlilik ve bilinmeyen dil
+        for ad, icerik, beklenen in (('null.json', 'null', 'biçimi tanınmadı'), ('dizi.json', '[1,2]', 'biçimi tanınmadı'), ('proto.json', {'senaryo': 'toString'}, 'Bilinmeyen senaryo: toString'),
+                                     ('kir.json', {'senaryo': 'depo', 'kirlilik': 'agir'}, '"agir" tanınmadı'), ('dil.json', {'senaryo': 'depo', 'dil': 'de'}, 'Bilinmeyen sütun dili: de')):
+            tarif_yukle(page, d, ad, icerik)
+            kontrol(f'Ön test: {ad} yüklenmez, nedeni söylenir', beklenen in metin(page, '#hata'), metin(page, '#hata'))
 
         print('Cevap anahtarı ve kirli önizleme (S08, S47, S68, S07, S46)')
         page = yeni()

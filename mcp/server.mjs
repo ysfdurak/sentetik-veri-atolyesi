@@ -26,17 +26,17 @@ async function yeniKlasor(p) {
 }
 const text = s => ({ content: [{ type: 'text', text: s }] });
 const TARIF = {
-  senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret, depo (depo operasyonu) ya da ik (insan kaynakları)'),
-  bolge: z.enum(['tr', 'intl']).optional().describe('Veri bölgesi / data region: tr Türkiye (varsayılan), intl International (altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; eticaret, depo ve ik)'),
-  boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk ya da ana tablo satır sayısı (sipariş, toplama satırı, dönem başı çalışan)'),
-  bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem başlangıcı YYYY-AA-GG (2020-2030)'),
-  bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem bitişi YYYY-AA-GG'),
-  tohum: z.number().int().min(0).optional().describe('Aynı tohum aynı veriyi verir; varsayılan 2026'),
-  mevsim: z.union([z.literal(0), z.literal(1), z.literal(1.5)]).optional().describe('Mevsimsellik: 0 yok, 1 normal, 1.5 güçlü'),
-  ayar: z.record(z.string(), z.number()).optional().describe('Senaryo ayarları (senaryolari_listele çıktısındaki kimliklerle), ör. { "iade": 10 }'),
-  kirlilik: z.enum(['yok', 'hafif', 'orta', 'agir']).optional().describe('Kirli sürüm düzeyi; varsayılan hafif'),
-  hata_turleri: z.array(z.enum(TUM_TURLER)).optional().describe('Yalnız bu hata türleri (boşsa bölgenin hepsi); türler bölgeye göredir, senaryolari_listele'),
-  dil: z.enum(['tr', 'en']).optional().describe('Sütun adları ve belge dili')
+  senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret (e-commerce), depo (warehouse operations) or ik (human resources)'),
+  bolge: z.enum(['tr', 'intl']).optional().describe('Data region / veri bölgesi: tr Türkiye (default), intl International (fictional company in six countries, local currency + USD, English values; eticaret, depo and ik)'),
+  boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk (small/medium/large) or the row count of the main table (orders, pick lines, headcount at period start)'),
+  bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Period start YYYY-MM-DD (2020-2030)'),
+  bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Period end YYYY-MM-DD'),
+  tohum: z.number().int().min(0).optional().describe('The same seed gives the same data; 2026 by default'),
+  mevsim: z.union([z.literal(0), z.literal(1), z.literal(1.5)]).optional().describe('Seasonality: 0 none, 1 normal, 1.5 strong'),
+  ayar: z.record(z.string(), z.number()).optional().describe('Scenario settings (with the ids from senaryolari_listele), e.g. { "iade": 10 }'),
+  kirlilik: z.enum(['yok', 'hafif', 'orta', 'agir']).optional().describe('Dirty version level; hafif (light) by default'),
+  hata_turleri: z.array(z.enum(TUM_TURLER)).optional().describe('Only these error types (all of the region when empty); types depend on the region, see senaryolari_listele'),
+  dil: z.enum(['tr', 'en']).optional().describe('Language of column names and documentation')
 };
 const tarifHam = a => ({ senaryo: a.senaryo, bolge: a.bolge, boyut: a.boyut, bas: a.bas, bit: a.bit, tohum: a.tohum, mevsim: a.mevsim, ayar: a.ayar, kirlilik: { duzey: a.kirlilik, turler: a.hata_turleri && a.hata_turleri.length ? a.hata_turleri : undefined }, dil: a.dil });
 const tarifOf = a => tarifDuzelt(tarifHam(a));
@@ -85,8 +85,8 @@ const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.5.1' 
 });
 
 server.registerTool('senaryolari_listele', {
-  title: 'Senaryoları listele',
-  description: 'Üç senaryonun tabloları, boyut seçenekleri, varsayılan dönemi ve ayarları (kimlik, varsayılan, aralık); hata türleri ve SQL diyalektleri.',
+  title: 'List scenarios',
+  description: 'Tables, size options, default period and settings (id, default, range) of the three scenarios; error types and SQL dialects.',
   inputSchema: z.object({ dil: z.enum(['tr', 'en']).optional() }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
@@ -103,9 +103,9 @@ server.registerTool('senaryolari_listele', {
 });
 
 server.registerTool('veri_onizle', {
-  title: 'Veriyi önizle',
-  description: 'Tarifle veriyi bellekte üretir (dosya yazmaz): tablo satır sayıları, hedef/gerçekleşen doğrulama, bütünlük kontrolleri, kirlilik özeti ve istenen tablonun ilk satırları.',
-  inputSchema: z.object({ ...TARIF, tablo: z.string().optional().describe('İlk satırları gösterilecek tablo'), satir: z.number().int().min(1).max(50).optional().describe('Kaç satır (varsayılan 10)'), kirli_goster: z.boolean().optional().describe('Kirli sürümün satırlarını göster') }),
+  title: 'Preview data',
+  description: 'Generates the data from the recipe in memory (writes no file): table row counts, target/actual check, integrity checks, dirt summary and the first rows of the requested table.',
+  inputSchema: z.object({ ...TARIF, tablo: z.string().optional().describe('Table whose first rows are shown'), satir: z.number().int().min(1).max(50).optional().describe('How many rows (default 10)'), kirli_goster: z.boolean().optional().describe('Show rows of the dirty version') }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const r = uretGuvenli(a);
@@ -118,9 +118,9 @@ server.registerTool('veri_onizle', {
 });
 
 server.registerTool('veri_uret', {
-  title: 'Veriyi üret ve kaydet',
-  description: 'Veriyi üretip izinli klasör altında YENİ bir klasöre yazar: README.md (veri sözlüğü), tarif.json, temiz/ ve (kirlilik varsa) kirli/ altında CSV, Excel, SQL (seçilen diyalektler), JSON ve hata_anahtari.csv; dil "en" ise adlar da İngilizce: recipe.json, clean/, dirty/, error_key.csv, *_raw.sql. Var olan klasörün üzerine yazmaz.',
-  inputSchema: z.object({ ...TARIF, hedef: z.string().describe('Oluşturulacak yeni klasörün yolu'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('Varsayılan csv, xlsx, sql'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL diyalektleri; varsayılan tsql') }),
+  title: 'Generate and save data',
+  description: 'Generates the data and writes it to a NEW folder under the allowed folder: README.md (data dictionary), tarif.json, and under temiz/ and (if dirt is on) kirli/ CSV, Excel, SQL (chosen dialects), JSON and hata_anahtari.csv; when dil is "en" the names are English too: recipe.json, clean/, dirty/, error_key.csv, *_raw.sql. Never overwrites an existing folder.',
+  inputSchema: z.object({ ...TARIF, hedef: z.string().describe('Path of the new folder to create'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('csv, xlsx, sql by default'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL dialects; tsql by default') }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const hedef = await yeniKlasor(a.hedef); const r = uretGuvenli(a);
@@ -137,8 +137,8 @@ server.registerTool('veri_uret', {
 });
 
 server.registerTool('veri_sozlugu', {
-  title: 'Veri sözlüğü',
-  description: 'Tarifin veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları ve doğrulama. Bellekte üretir, dosya yazmaz.',
+  title: 'Data dictionary',
+  description: 'Data dictionary of the recipe (Markdown): tables, columns, keys, realism rules and checks. Generated in memory; writes no file.',
   inputSchema: z.object({ ...TARIF }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => { const r = uretGuvenli(a); return text(sozlukMd(r, { bic: null, diy: [], dil: r.tarif.dil })); });

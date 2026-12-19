@@ -1,8 +1,16 @@
 # Sürüm notları
 
-## Yayınlanmamış (ön test, 18 Aralık 2026)
+## Yayınlanmamış (ön test 18 Aralık, kullanıcı kararları 19 Aralık 2026)
 
-Üretilen veri değişmez (aynı tohum aynı bayt). Yalnız tarif doğrulaması:
+Üretilen veri değişmez (aynı tohum aynı bayt).
+
+Kararlar (19 Aralık 2026):
+- **Bayram tarihleri 2028-2030 eklendi** (Diyanet Vakit Hesaplama dinî günler listesi): dönem artık 2020-2030. 2030'da Ramazan iki kez başlar; ikincinin bayramı 2031'de olduğu için tabloda yok.
+- **Senaryoda olmayan ayar kimliği** (yazım hatası `iade_orani`, ya da Türkiye ayarı International'da) üretimi durdurmaz ama artık söylenir: MCP yanıtının başında "Uyarı: … yok sayıldı, varsayılan kullanıldı", web'de tarif dosyası yüklenince form altında aynı ileti. Tarif bölgeler arası taşınabilir kalır.
+- **İddia = kod testi** (`tests/iddia.test.mjs`): README'deki senaryo, tablo, hata türü, diyalekt, MCP araç sayıları ve bayram yılları her PR'da koddan denetlenir.
+- **English.** Holiday dates for 2028-2030 added (period now 2020-2030); an unknown setting id is still ignored but now reported (MCP and recipe upload); README numbers are checked against the code.
+
+Ön test (18 Aralık 2026), yalnız tarif doğrulaması:
 - **Tarif dosyasında düz metin kirlilik (`"kirlilik": "agir"`, MCP'deki gibi) ya da bilinmeyen sütun dili sessizce "hafif" / Türkçe olmuyor;** "Tarif yüklenmedi" iletisi doğru biçimi söyler (`{ "duzey": "agir" }`). İndirilen `tarif.json` zaten doğru biçimde, etkilenmez.
 - **Senaryo adı `"toString"`, `"constructor"` gibi bir ad olan tarif sayfayı sessizce durdurmuyor,** "Bilinmeyen senaryo" der.
 - **İçi `null` ya da dizi olan tarif dosyası** sayfayı durdurmuyor, "Tarif dosyasının biçimi tanınmadı" der (hoyrat testi buldu).

@@ -173,6 +173,10 @@ def main():
                                      ('kir.json', {'senaryo': 'depo', 'kirlilik': 'agir'}, '"agir" tanınmadı'), ('dil.json', {'senaryo': 'depo', 'dil': 'de'}, 'Bilinmeyen sütun dili: de')):
             tarif_yukle(page, d, ad, icerik)
             kontrol(f'Ön test: {ad} yüklenmez, nedeni söylenir', beklenen in metin(page, '#hata'), metin(page, '#hata'))
+        # 19 Aralık 2026 kararı: senaryoda olmayan ayar kimliği üretimi durdurmaz ama söylenir; 2028-2030 dönemi üretilir
+        tarif_yukle(page, d, 'yazim.json', {'senaryo': 'eticaret', 'boyut': 300, 'bas': '2029-01-01', 'bit': '2029-03-31', 'ayar': {'iade_orani': 10}})
+        page.wait_for_selector('#sonuc:not([hidden])'); page.wait_for_timeout(800)
+        kontrol('Karar: bilinmeyen ayar uyarısı, üretim yapıldı (2029)', 'iade_orani' in metin(page, '#formMsg') and 'varsayılan' in metin(page, '#formMsg') and page.is_hidden('#hata') and '2029-03-31' in metin(page, '#ozetSure'), (metin(page, '#formMsg'), metin(page, '#hata'), metin(page, '#ozetSure')))
 
         print('Cevap anahtarı ve kirli önizleme (S08, S47, S68, S07, S46)')
         page = yeni()

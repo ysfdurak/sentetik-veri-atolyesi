@@ -57,7 +57,7 @@ Dağılımlar ve neden:
 - **Ağırlıklı seçim**: birikimli ağırlık + ikili arama. Müşteri tabanı dönem içinde büyüdüğü için `GrowingWeighted` bir **Fenwick ağacı** kullanır: yeni müşteri eklemek ve seçmek log(n) sürer. Düz dizi her eklemede baştan toplanırdı (50 bin siparişte fark saniyeler).
 
 ### 4.2 Takvim (`takvim.js`)
-Günler 1970'ten beri gün sayısı olarak tutulur (saat dilimi ve yaz saati hatası olmaz). `talep(g, guc)` bir gün için çarpan döndürür: ay mevsimi × hafta günü × bayram (bayram günü düşük, öncesi yüksek) × Efsane Cuma (Kasım'ın 4. perşembesinden sonraki cuma) × 11.11 × yılbaşı. Bayram tarihleri Diyanet takviminden 2020-2027 için tablodadır; bu yüzden dönem bu yıllarla sınırlı (dışarısı açık hata verir, sessizce yanlış veri üretmez).
+Günler 1970'ten beri gün sayısı olarak tutulur (saat dilimi ve yaz saati hatası olmaz). `talep(g, guc)` bir gün için çarpan döndürür: ay mevsimi × hafta günü × bayram (bayram günü düşük, öncesi yüksek) × Efsane Cuma (Kasım'ın 4. perşembesinden sonraki cuma) × 11.11 × yılbaşı. Bayram tarihleri Diyanet takviminden 2020-2030 için tablodadır; bu yüzden dönem bu yıllarla sınırlı (dışarısı açık hata verir, sessizce yanlış veri üretmez).
 
 Sipariş sayısı günlere `gunlereDagit` ile dağıtılır: her güne beklenen pay `N × ağırlık / toplam`; ondalık kısım rastgele yuvarlanır. Toplam N'e çok yakın kalır ve küçük günler sıfıra düşmez.
 
@@ -161,7 +161,7 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 
 ## 9. Bilinen sınırlar ve sonraki adımlar
 
-- Dönem 2020-2027 (bayram tablosu). 2028 için Diyanet tarihleri eklenmeli.
+- Dönem 2020-2030 (bayram tablosu, Diyanet dinî günler listesi). 2031 için Diyanet tarihleri eklenmeli; 2030'da Ramazan iki kez başlar (Ocak ve 26 Aralık), ikincinin bayramı 2031'dedir.
 - En kısa dönem: e-ticaret 1 ay, depo 1 hafta, İK 3 ay (`tanim.enKisa`, `tarifSorunlari` → `donemKisa`). Dönem sonu "verinin çekildiği gün"dür; gelecek tarih serbest. **Şöyle daha iyi olur:** eğitimde gerçekçilik istenirse ayrı "veri tarihi" alanı (seçenek C): dönem gelecekte olabilir, veri tarihinden sonraki siparişler "Hazırlanıyor".
 - Konum il düzeyinde; **ilçe yok** (kapsam belgesinde il+ilçe yazıyordu, düzeltildi). İlçe eklemek için TÜİK ilçe nüfusu gerekir. **Şöyle daha iyi olur:** önce yalnız büyük 5 ilin ilçeleri.
 - Tarayıcıda 1,2 milyon satır sınırı (bellek); daha büyüğü MCP ile.
@@ -198,7 +198,7 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 <details><summary>1. Tarayıcıda 250 bin satır üretilirken sayfa neden donmaz?</summary>Üretim Web Worker'da çalışır; ana iş parçacığı yalnız ilerleme mesajlarını ve özeti alır.</details>
 <details><summary>2. Anahtardaki <code>satir</code> neden dizi indeksinden 2 fazla?</summary>Dosyada 1. satır başlık; satır numaraları 1'den başlar. İndeks 0 → dosya satırı 2.</details>
 <details><summary>3. Kirli sürüm SQL'de neden <code>_ham</code> tablolara gider?</summary>Kirli değerler (metin olarak sayı, farklı tarih biçimi) tipli sütuna yüklenemez; her şey metin olarak yüklenir, temizlik SQL'de yapılır.</details>
-<details><summary>4. 2019 dönemi neden reddediliyor?</summary>Bayram tarihleri 2020-2027 için tanımlı; dışarısında sessizce yanlış (bayramsız) veri üretmek yerine açık hata verilir.</details>
+<details><summary>4. 2019 dönemi neden reddediliyor?</summary>Bayram tarihleri 2020-2030 için tanımlı; dışarısında sessizce yanlış (bayramsız) veri üretmek yerine açık hata verilir.</details>
 <details><summary>5. MCP sunucusu sembolik bağlantıyla izinli klasör dışına yazabilir mi?</summary>Hayır; hedefin üst klasörü <code>realpath</code> ile çözülür ve izinli köklerle karşılaştırılır.</details>
 
 ## 12. Elle yapılacak alıştırma

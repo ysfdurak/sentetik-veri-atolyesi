@@ -9,7 +9,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import JSZip from 'jszip';
-import { uret, SENARYOLAR, SINIR, tarifDuzelt, tarifSorunlari, hedefSayi, tanimAl, bolgeDestekli } from '../web/js/uret.js';
+import { uret, SENARYOLAR, SINIR, tarifDuzelt, tarifSorunlari, tarifUyarilari, hedefSayi, tanimAl, bolgeDestekli } from '../web/js/uret.js';
 import { dosyalar, sozlukMd } from '../web/js/paket.js';
 import { TUM_TURLER, TURLER, TURLER_INTL } from '../web/js/kirlet.js';
 import { DIYALEKTLER } from '../web/js/disa.js';
@@ -29,7 +29,7 @@ const TARIF = {
   senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret, depo (depo operasyonu) ya da ik (insan kaynakları)'),
   bolge: z.enum(['tr', 'intl']).optional().describe('Veri bölgesi / data region: tr Türkiye (varsayılan), intl International (altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; eticaret, depo ve ik)'),
   boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk ya da ana tablo satır sayısı (sipariş, toplama satırı, dönem başı çalışan)'),
-  bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem başlangıcı YYYY-AA-GG (2020-2027)'),
+  bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem başlangıcı YYYY-AA-GG (2020-2030)'),
   bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dönem bitişi YYYY-AA-GG'),
   tohum: z.number().int().min(0).optional().describe('Aynı tohum aynı veriyi verir; varsayılan 2026'),
   mevsim: z.union([z.literal(0), z.literal(1), z.literal(1.5)]).optional().describe('Mevsimsellik: 0 yok, 1 normal, 1.5 güçlü'),
@@ -53,9 +53,10 @@ const fmt = (h, v) => v == null ? '—' : h.tur === 'oran' ? (v * 100).toFixed(2
 function uretGuvenli(a) {
   const sorun = tarifSorunlari(tarifHam(a), { sinir: SINIR.mcp }).filter(p => p.kod !== 'donem' && p.kod !== 'donemYil');
   if (sorun.length) throw new Error(`Geçersiz tarif / invalid recipe: ${sorun.map(sorunYaz).join('; ')}`);
-  try { return uret(tarifOf(a), { sinir: SINIR.mcp }); }
+  // uret düzeltilmiş tarifi alır: bilinmeyen ayar uyarısı ham tariften hesaplanır
+  try { return { ...uret(tarifOf(a), { sinir: SINIR.mcp }), uyarilar: tarifUyarilari(tarifHam(a)) }; }
   catch (e) {
-    if (e.code === 'donemYil') throw new Error('Bayram tarihleri yalnız 2020-2027 için tanımlı / holiday dates only for 2020-2027.');
+    if (e.code === 'donemYil') throw new Error('Bayram tarihleri yalnız 2020-2030 için tanımlı / holiday dates only for 2020-2030.');
     if (e.code === 'donem') throw new Error('Başlangıç bitişten sonra / start after end.');
     if (e.code === 'donemKisa') throw new Error('Dönem bu senaryo için çok kısa / period too short for this scenario.');
     if (e.code === 'tooLarge') throw new Error(`Çok büyük (en çok ${SINIR.mcp} satır) / too large.`);
@@ -64,6 +65,9 @@ function uretGuvenli(a) {
 }
 function ozetMetin(r, lang) {
   const o = [];
+  for (const u of r.uyarilar || []) if (u.kod === 'ayarYok') o.push(lang === 'en'
+    ? `> Warning: settings not in this scenario${u.bolge === 'intl' ? ' (International)' : ''} were ignored and defaults used: ${u.ayarlar.join(', ')}. See senaryolari_listele for the setting ids.`
+    : `> Uyarı: bu senaryoda${u.bolge === 'intl' ? ' (International)' : ''} olmayan ayarlar yok sayıldı, varsayılan kullanıldı: ${u.ayarlar.join(', ')}. Ayar kimlikleri için senaryolari_listele.`, '');
   o.push(`## ${r.tanim.ad[lang]}${r.tarif.bolge === 'intl' ? ' · International' : ''} · ${r.tarif.bas} → ${r.tarif.bit} · ${lang === 'en' ? 'seed' : 'tohum'} ${r.tarif.tohum}`, '');
   o.push(`${r.tablolar.length} ${lang === 'en' ? 'tables' : 'tablo'}, ${r.toplam} ${lang === 'en' ? 'rows' : 'satır'} (${r.sure} ms).`);
   for (const t of r.tablolar) o.push(`- ${lang === 'en' ? t.en : t.ad}: ${t.satirlar.length}`);

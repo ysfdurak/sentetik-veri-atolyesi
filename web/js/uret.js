@@ -129,6 +129,16 @@ export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
   }
   return out;
 }
+// Tarifte olup bu senaryoda (ve bölgede) bulunmayan ayar kimlikleri: üretim varsayılanla yapılır ama söylenir
+// (19 Aralık 2026 kararı: yazım hatası `iade_orani` sessizce %7 ile üretiliyordu). Tarif bölgeler arası taşınabilir kalır.
+export function tarifUyarilari(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || !t.ayar || typeof t.ayar !== 'object' || Array.isArray(t.ayar)) return [];
+  const sen = senaryoVar(t.senaryo) ? t.senaryo : 'eticaret';
+  const bolge = t.bolge === 'intl' && bolgeDestekli(sen) ? 'intl' : 'tr';
+  const ids = new Set(tanimAl(sen, bolge).ayarlar.map(a => a.id));
+  const yok = Object.keys(t.ayar).filter(k => !ids.has(k));
+  return yok.length ? [{ kod: 'ayarYok', ayarlar: yok.slice(0, 10).map(k => k.slice(0, 40)), senaryo: sen, bolge }] : [];
+}
 export function hedefSayi(t) { const tn = SENARYOLAR[t.senaryo].tanim; return typeof t.boyut === 'number' ? Math.max(10, Math.floor(t.boyut)) : tn.boyut[t.boyut]; }
 
 export function uret(tarifGirdi, { ilerleme, sinir = SINIR.tarayici } = {}) {
@@ -149,7 +159,7 @@ export function uret(tarifGirdi, { ilerleme, sinir = SINIR.tarayici } = {}) {
   let kirli = null;
   if (tarif.kirlilik.duzey !== 'yok') kirli = kirlet(sonuc.tablolar, intl ? { ...tarif.kirlilik, bolge: 'intl' } : tarif.kirlilik, new Rng(tarif.tohum).alt('kirlet:' + tarif.senaryo + (intl ? ':intl' : '')));
   if (ilerleme) ilerleme(1);
-  return { tarif, tanim: { id: S.tanim.id, ad: S.tanim.ad, gerekce: S.tanim.gerekce, ana: S.tanim.ana, bolge: tarif.bolge }, tablolar: sonuc.tablolar, hedefler: sonuc.hedefler, kontrol, kirli, toplam, sure: Date.now() - t0 };
+  return { tarif, uyarilar: tarifUyarilari(tarifGirdi), tanim: { id: S.tanim.id, ad: S.tanim.ad, gerekce: S.tanim.gerekce, ana: S.tanim.ana, bolge: tarif.bolge }, tablolar: sonuc.tablolar, hedefler: sonuc.hedefler, kontrol, kirli, toplam, sure: Date.now() - t0 };
 }
 
 // Birincil anahtar benzersiz, yabancı anahtar geçerli, boş olmayacak alan dolu.

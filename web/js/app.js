@@ -1,7 +1,7 @@
 // Sentetik Veri Atölyesi arayüzü. Ayarlar formdan bir "tarif" nesnesine çevrilir; üretim Worker'da yapılır.
 // Ekrana yazılan her değer esc() ile kaçışlanır.
 import { t as tt, turAdi, metin, notYaz, kontrolAdi } from './i18n.js';
-import { SENARYOLAR, tarifDuzelt, tarifSorunlari, varsayilanDonem, tanimAl, bolgeDestekli } from './uret.js';
+import { SENARYOLAR, tarifDuzelt, tarifSorunlari, tarifUyarilari, varsayilanDonem, tanimAl, bolgeDestekli } from './uret.js';
 import { TUM_TURLER, bolgeTurleri, ORAN, SATIR_ORAN } from './kirlet.js';
 import { DIYALEKTLER, adCevir } from './disa.js';
 import { fmtH, yuzde, dosyaAdlari } from './paket.js';
@@ -371,6 +371,8 @@ $('tarifDosya').addEventListener('change', async ev => {
   if (sorun.length) { hata(L('err.tarifSorun', { liste: sorun.map(p => sorunMetni(p, j?.senaryo)).join(' ') })); return; }
   if (Array.isArray(j.bicimler)) S.bicim = new Set(j.bicimler.filter(x => ['csv', 'xlsx', 'sql', 'json'].includes(x))); if (Array.isArray(j.diyalektler)) S.diy = new Set(j.diyalektler.filter(x => DIYALEKTLER.includes(x)));
   tarifUygula(j); S.kullanici = true; uret();
+  // bilinmeyen ayar sessizce yok sayılmaz: üretim yapılır, hangi ayarın varsayılana düştüğü söylenir (19 Aralık 2026)
+  const uy = tarifUyarilari(j); if (uy.length) $('formMsg').textContent = L('tarifAyarYok', { liste: uy[0].ayarlar.join(', ') });
 });
 $('langSwitch').addEventListener('click', () => {
   S.lang = S.lang === 'tr' ? 'en' : 'tr'; store.set('sva.lang', S.lang);

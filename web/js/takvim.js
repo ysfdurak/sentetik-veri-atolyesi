@@ -1,8 +1,9 @@
 // Takvim: günler UTC gün numarasıyla tutulur (1970-01-01 = 0). Saat dilimi kayması olmaz.
 // Bayram tarihleri Diyanet dinî günler takviminden (bayramın 1. günü; arefe yarım gün, tatil sayılmaz).
-// Desteklenen dönem 2020-01-01 … 2027-12-31; dışındaki yıllar için bayram tarihi bilinmediğinden üretim reddedilir.
+// 2028-2030: Diyanet Vakit Hesaplama "Dini günler listesi" (19 Aralık 2026'da okundu).
+// Desteklenen dönem 2020-01-01 … 2030-12-31; dışındaki yıllar için bayram tarihi bilinmediğinden üretim reddedilir.
 
-export const MIN_YIL = 2020, MAX_YIL = 2027;
+export const MIN_YIL = 2020, MAX_YIL = 2030;
 const D = 86400000;
 export const gun = iso => Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / D);
 export const iso = g => new Date(g * D).toISOString().slice(0, 10);
@@ -14,8 +15,8 @@ export const ayGunu = g => new Date(g * D).getUTCDate();
 export const ayAnahtari = g => iso(g).slice(0, 7);
 
 export const BAYRAM = {
-  ramazan: { 2020: '2020-05-24', 2021: '2021-05-13', 2022: '2022-05-02', 2023: '2023-04-21', 2024: '2024-04-10', 2025: '2025-03-30', 2026: '2026-03-20', 2027: '2027-03-09' },
-  kurban: { 2020: '2020-07-31', 2021: '2021-07-20', 2022: '2022-07-09', 2023: '2023-06-28', 2024: '2024-06-16', 2025: '2025-06-06', 2026: '2026-05-27', 2027: '2027-05-16' }
+  ramazan: { 2020: '2020-05-24', 2021: '2021-05-13', 2022: '2022-05-02', 2023: '2023-04-21', 2024: '2024-04-10', 2025: '2025-03-30', 2026: '2026-03-20', 2027: '2027-03-09', 2028: '2028-02-26', 2029: '2029-02-14', 2030: '2030-02-04' },
+  kurban: { 2020: '2020-07-31', 2021: '2021-07-20', 2022: '2022-07-09', 2023: '2023-06-28', 2024: '2024-06-16', 2025: '2025-06-06', 2026: '2026-05-27', 2027: '2027-05-16', 2028: '2028-05-05', 2029: '2029-04-24', 2030: '2030-04-13' }
 };
 const SABIT_TATIL = ['01-01', '04-23', '05-01', '05-19', '07-15', '08-30', '10-29'];
 

@@ -42,7 +42,7 @@ npm test        # isteğe bağlı
 | `veri_uret` | `hedef` klasörüne README.md, tarif.json, `temiz/` ve `kirli/` altında seçilen biçimler (`bicimler`: csv, xlsx, sql, json; `diyalektler`) ve `hata_anahtari.csv` (`dil: "en"` ise `recipe.json`, `clean/`, `dirty/`, `error_key.csv`, `*_raw.sql`) | Yalnızca yeni klasör |
 | `veri_sozlugu` | Veri sözlüğü (Markdown): tablolar, sütunlar, anahtarlar, gerçekçilik kuralları | Hayır |
 
-Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`orta`/`buyuk` ya da sayı), `bas`/`bit` (YYYY-AA-GG, 2020-2027), `tohum`, `mevsim` (0, 1, 1.5), `ayar` (ör. `{ "iade": 10 }`), `kirlilik` (`yok`, `hafif`, `orta`, `agir`), `hata_turleri`, `dil` (`tr`/`en`, sütun adları ve belge dili), `bolge` (`tr` Türkiye, varsayılan; `intl` International: altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; 0.5.0'dan beri üç senaryoda: depoda yerel saat, vardiya ve ülke tatili, İK'da ülkenin yıllık izin kuralı ve yerel parada yıllık ücret). Hata türleri bölgeye göredir (`senaryolari_listele`).
+Ortak tarif alanları: `senaryo` (`eticaret`, `depo`, `ik`), `boyut` (`kucuk`/`orta`/`buyuk` ya da sayı), `bas`/`bit` (YYYY-AA-GG, 2020-2030), `tohum`, `mevsim` (0, 1, 1.5), `ayar` (ör. `{ "iade": 10 }`), `kirlilik` (`yok`, `hafif`, `orta`, `agir`), `hata_turleri`, `dil` (`tr`/`en`, sütun adları ve belge dili), `bolge` (`tr` Türkiye, varsayılan; `intl` International: altı ülkede kurgusal şirket, yerel para + USD, İngilizce değerler; 0.5.0'dan beri üç senaryoda: depoda yerel saat, vardiya ve ülke tatili, İK'da ülkenin yıllık izin kuralı ve yerel parada yıllık ücret). Hata türleri bölgeye göredir (`senaryolari_listele`).
 
 
 ## Örnek sorular

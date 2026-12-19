@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sentetik Veri Atölyesi MCP sunucusu (stdio, yerel). Web ile aynı çekirdeği kullanır; ağa çıkmaz.
-// Kullanım: node server.mjs <izinli klasör> [...]   (klasör verilmezse ev klasörü)
+// Kullanım: node server.mjs <izinli klasör> [...]   (klasör verilmezse dosya erişimi kapalı)
 // Tek yazan araç veri_uret'tir: izinli klasörün altında YENİ bir klasör açar, var olan klasöre yazmaz.
 import os from 'node:os';
 import path from 'node:path';
@@ -15,8 +15,10 @@ import { TUM_TURLER, TURLER, TURLER_INTL } from '../web/js/kirlet.js';
 import { DIYALEKTLER } from '../web/js/disa.js';
 import { turAdi } from '../web/js/i18n.js';
 
-const ROOTS = (process.argv.slice(2).filter(a => !a.startsWith('--')).length ? process.argv.slice(2).filter(a => !a.startsWith('--')) : [os.homedir()]).map(r => path.resolve(r));
-const inside = real => ROOTS.some(r => real === r || real.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+const ROOTS = (process.argv.slice(2).filter(a => !a.startsWith('--')).length ? process.argv.slice(2).filter(a => !a.startsWith('--')) : []).map(r => path.resolve(r));
+const KLASORSUZ = 'Dosya erişimi kapalı: sunucu izinli klasör verilmeden başlatıldı. MCP ayarında komutun sonuna klasörü ekleyin (node mcp/server.mjs <klasör>). / File access is off: start the server with an allowed folder.';
+if (!ROOTS.length) console.error(KLASORSUZ);
+const inside = real => { if (!ROOTS.length) throw new Error(KLASORSUZ); return ROOTS.some(r => real === r || real.startsWith(r.endsWith(path.sep) ? r : r + path.sep)); };
 async function yeniKlasor(p) {
   const abs = path.resolve(p); let ust;
   try { ust = await fs.realpath(path.dirname(abs)); } catch { throw new Error(`Üst klasör yok / parent folder not found: ${path.dirname(abs)}`); }

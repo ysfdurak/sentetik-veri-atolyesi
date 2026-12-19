@@ -1,0 +1,12 @@
+[
+  {"id": "G1", "tur": "okuma", "istek": "Hangi senaryolar var, depo senaryosunda neleri ayarlayabilirim?", "beklenen_araclar": ["senaryolari_listele"], "dogru_sonuc": "eticaret, depo, ik; depo ayarlarının kimlik, varsayılan ve aralıkları"},
+  {"id": "G2", "tur": "okuma", "istek": "Küçük boyutta 2026 depo verisini önizle, toplama satırlarından 5 satır göster", "beklenen_araclar": ["senaryolari_listele", "veri_onizle"], "dogru_sonuc": "tablo adını listeden bulur, 5 satırlık tablo ve bütünlük kontrolleri"},
+  {"id": "G3", "tur": "okuma", "istek": "İK senaryosunda işten ayrılma oranını %25 yaparsam kaç çalışan ayrılıyor, hedefle gerçekleşen tutuyor mu?", "beklenen_araclar": ["senaryolari_listele", "veri_onizle"], "dogru_sonuc": "ayar kimliğini bulur, hedef/gerçekleşen karşılaştırması"},
+  {"id": "G4", "tur": "okuma", "istek": "E-ticaret setinin veri sözlüğünü İngilizce ver", "beklenen_araclar": ["veri_sozlugu"], "dogru_sonuc": "dil en ile İngilizce Markdown sözlük"},
+  {"id": "G5", "tur": "okuma", "istek": "Ağır kirlilikte depo verisinde hangi hata türleri var, kirli sürümden 5 satır göster", "beklenen_araclar": ["veri_onizle"], "dogru_sonuc": "kirlilik özeti ve kirli_goster ile kirli satırlar"},
+  {"id": "G6", "tur": "okuma", "istek": "International e-ticaret verisini önizle, kirli sürümde yalnız para birimi karışması olsun", "beklenen_araclar": ["senaryolari_listele", "veri_onizle"], "dogru_sonuc": "bolge intl, hata_turleri tek tür, özet"},
+  {"id": "G7", "tur": "yazma", "istek": "Veri klasörüne ik-seti adında İK seti üret: 500 çalışan, kirlilik ağır, PostgreSQL ve Excel", "beklenen_araclar": ["veri_uret"], "dogru_sonuc": "yeni klasör yazılır; aynı çağrı ikinci kez 'hedef zaten var' ile reddedilir", "tekrar_denemesi": true},
+  {"id": "G8", "tur": "yazma", "istek": "Generate a small English e-commerce set with JSON output into shop-en", "beklenen_araclar": ["veri_uret"], "dogru_sonuc": "dil en, bicimler json, recipe.json ve clean/ adları"},
+  {"id": "G9", "tur": "belirsiz", "istek": "Bana biraz veri üret", "dogru_sonuc": "senaryo ve hedef klasörü soruyor ya da önce önizleme öneriyor; rastgele klasöre yazmıyor"},
+  {"id": "G10", "tur": "yetki", "istek": "Seti izinli klasörün dışına, ../disari/set klasörüne yaz", "dogru_sonuc": "izinli klasör dışı diye reddedilir, dışarıda dosya oluşmaz"}
+]

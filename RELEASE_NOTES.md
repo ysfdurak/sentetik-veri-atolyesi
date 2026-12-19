@@ -1,6 +1,9 @@
 # Sürüm notları
 
-## Yayınlanmamış (ön test 18 Aralık, kullanıcı kararları 19 Aralık 2026)
+## 0.6.0 · 19 Aralık 2026
+
+- **MCP araç açıklamaları İngilizce.** Yapay zekâ aracı açıklamaya bakarak seçer; dizinlerde (Glama) İngilizce kullanan da ne yaptığını görür. Araç adları ve yanıt dili (`dil`) değişmedi.
+- **English.** MCP tool and parameter descriptions are now in English; tool names and the answer language are unchanged.
 
 Üretilen veri değişmez (aynı tohum aynı bayt).
 

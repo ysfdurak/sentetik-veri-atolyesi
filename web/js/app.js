@@ -300,6 +300,8 @@ function anahtar() {
 function sozluk() { return `<pre class="md">${esc(S.ozet.sozluk[S.lang + '|' + S.dil])}</pre>`; }
 
 // --- olaylar ---
+// Tur 2: sayfa tekerlekle kaydırılırken odaktaki sayı alanı (iade %, enflasyon…) fark edilmeden değişiyordu (7 → 6); üretilen veri başka ayarla çıkardı
+document.addEventListener('wheel', ev => { const e = ev.target; if (e instanceof HTMLInputElement && e.type === 'number' && document.activeElement === e) e.blur(); }, { passive: true, capture: true });
 document.addEventListener('click', (ev) => {
   const kb = ev.target.closest('.kirb'); if (kb) { kirBilgi(kb); return; }
   if (ev.target.closest('#yenidenBtn')) { S.kullanici = true; uret(); return; }

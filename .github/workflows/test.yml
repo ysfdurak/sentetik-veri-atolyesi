@@ -25,3 +25,8 @@ jobs:
         with: { python-version: '3.13' }
       - run: pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
       - run: python tests/arayuz_test.py
+      - name: Ortak ekran testi (telefon ve bilgisayar düzeni, TR/EN)
+        run: |
+          node tools/serve.mjs 8084 > ekran.log 2>&1 &
+          sleep 2
+          python tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8084/ --ayar tests/ekran/ekran.json

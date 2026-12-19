@@ -7,6 +7,8 @@
 [![Tests](https://github.com/ysfdurak/sentetik-veri-atolyesi/actions/workflows/test.yml/badge.svg)](https://github.com/ysfdurak/sentetik-veri-atolyesi/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+[![Synthetic Data Workshop MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/ysfdurak/sentetik-veri-atolyesi/badges/card.svg)](https://glama.ai/mcp/servers/ysfdurak/sentetik-veri-atolyesi)
+
 ![Synthetic Data Workshop: generate, preview, relationships and answer key](docs/media/demo.webp)
 
 | Tables and their relationships | Dirty copy with an answer key |

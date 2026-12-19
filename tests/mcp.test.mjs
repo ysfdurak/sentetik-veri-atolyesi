@@ -26,6 +26,8 @@ test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı'
     assert.match(l.text, /## eticaret: E-ticaret/); assert.match(l.text, /ayar\.iade: İade oranı/); assert.match(l.text, /yetim \(Yetim kayıt\)/);
     const o = await call('veri_onizle', { senaryo: 'depo', boyut: 3000, tohum: 5, tablo: 'toplama_gorevi', satir: 3 });
     assert.match(o.text, /Bütünlük kontrollerinin hepsi geçti/); assert.match(o.text, /\| gorev_id \| depo_kodu/);
+    // MCP turu 4c: binde hedef "0.00" yazılmasın (varsayılan 4 ‰)
+    assert.match(o.text, /Toplama hata oranı: hedef 4\.00 ‰ · gerçekleşen \d+\.\d\d ‰/);
     const hedef = path.join(dir, 'eticaret_set');
     const u = await call('veri_uret', { senaryo: 'eticaret', boyut: 800, tohum: 42, kirlilik: 'orta', hedef, bicimler: ['csv', 'sql'], diyalektler: ['postgres', 'sqlite'] });
     assert.match(u.text, /Kaydedildi/);

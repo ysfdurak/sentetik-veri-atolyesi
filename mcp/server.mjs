@@ -49,7 +49,8 @@ function sorunYaz(p) {
   if (p.kod === 'donemKisa') return `dönem çok kısa / period too short: ${p.enKisa.ay ? p.enKisa.ay + ' ay / month(s)' : p.enKisa.gun + ' gün / days'} en az / at least; bit ≥ ${p.enAz}`;
   return p.alan ? `${p.kod} (${p.alan})` : p.kod;
 }
-const fmt = (h, v) => v == null ? '—' : h.tur === 'oran' ? (v * 100).toFixed(2) + '%' : (+v).toFixed(h.tur === 'sayi' && Number.isInteger(v) ? 0 : 2);
+// binde (toplama hata oranı): 0,004 "0.00" yazılıyordu, model hedefi 0 sanıyordu (MCP turu 4c); web'deki fmtH ile aynı birim
+const fmt = (h, v) => v == null ? '—' : h.tur === 'oran' ? (v * 100).toFixed(2) + '%' : h.tur === 'binde' ? (v * 1000).toFixed(2) + ' ‰' : (+v).toFixed(h.tur === 'sayi' && Number.isInteger(v) ? 0 : 2);
 function uretGuvenli(a) {
   const sorun = tarifSorunlari(tarifHam(a), { sinir: SINIR.mcp }).filter(p => p.kod !== 'donem' && p.kod !== 'donemYil');
   if (sorun.length) throw new Error(`Geçersiz tarif / invalid recipe: ${sorun.map(sorunYaz).join('; ')}`);

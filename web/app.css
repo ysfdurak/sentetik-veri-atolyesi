@@ -182,6 +182,8 @@ footer p { flex-basis: 100% }
 
 /* Ortak arayüz: başlık bağlantıları telefonda rahat dokunulsun (ysfdurak.com docs/ORTAK_ARAYUZ.md; ajan telefon personası 32 px altını bulgu sayar) */
 .bar a, .bar button { display: inline-flex; align-items: center; min-height: 32px }
+[data-geri-bildirim-yer] { display: inline-flex; width: 40px; height: 40px; flex: none }
+@media (max-width: 400px) { .bar { gap: 8px } }   /* telefonda yer tutucuyla çubuk tek satırda kalsın */
 @media (pointer: coarse) { .bar a, .bar button { min-height: 44px } }
 
 /* İngilizce açılışta sabit metin çevrilene kadar sayfa gizli (js/dil-erken.js, js/dil-uygula.js): Türkçe metin boyanıp sonra uzayarak kaymasın */

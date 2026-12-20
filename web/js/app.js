@@ -173,7 +173,11 @@ function cizSonuc() {
 const TABS = ['onizleme', 'iliski', 'egilim', 'dogrulama', 'anahtar', 'sozluk'];
 // S49: sekme şeridi sağa taşıyorsa (telefon) kenar solar; sona kaydırılınca kalkar
 function tabDevam() { const e = $('tabs'); e.classList.toggle('devam', e.scrollLeft + e.clientWidth < e.scrollWidth - 2); }
-function cizTabs() { $('tabs').innerHTML = TABS.map(k => `<button type="button" role="tab" class="tab" id="tab-${k}" aria-selected="${S.tab === k}" tabindex="${S.tab === k ? 0 : -1}" aria-controls="panel" data-tab="${k}">${esc(L('tab.' + k))}${k === 'anahtar' && S.ozet.kirli ? ` <b>${sayi(S.ozet.kirli.toplam)}</b>` : ''}</button>`).join(''); $('panel').setAttribute('aria-labelledby', 'tab-' + S.tab); const sec = $('tab-' + S.tab); if (sec && sec.scrollIntoView && $('tabs').scrollWidth > $('tabs').clientWidth) sec.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tabDevam(); }
+function cizTabs() { $('tabs').innerHTML = TABS.map(k => `<button type="button" role="tab" class="tab" id="tab-${k}" aria-selected="${S.tab === k}" tabindex="${S.tab === k ? 0 : -1}" aria-controls="panel" data-tab="${k}">${esc(L('tab.' + k))}${k === 'anahtar' && S.ozet.kirli ? ` <b>${sayi(S.ozet.kirli.toplam)}</b>` : ''}</button>`).join(''); $('panel').setAttribute('aria-labelledby', 'tab-' + S.tab); const sec = $('tab-' + S.tab), tb = $('tabs');
+  // Seçili sekme şeritte görünsün; yalnız şerit yana kaydırılır. scrollIntoView sayfayı da dikey kaydırıyordu: telefonda açılıştaki
+  // örnek üretim bitince sayfa sonuca atlıyordu (Aralık 2026, ekran testi kayma: CLS 0,26)
+  if (sec && tb.scrollWidth > tb.clientWidth) { const r = sec.getBoundingClientRect(), k = tb.getBoundingClientRect(); if (r.left < k.left) tb.scrollLeft -= k.left - r.left; else if (r.right > k.right) tb.scrollLeft += r.right - k.right; }
+  tabDevam(); }
 function cizPanel() {
   const p = $('panel');
   p.innerHTML = S.tab === 'onizleme' ? onizleme() : S.tab === 'iliski' ? iliski() : S.tab === 'egilim' ? egilim() : S.tab === 'dogrulama' ? dogrulama() : S.tab === 'anahtar' ? anahtar() : sozluk();

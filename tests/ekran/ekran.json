@@ -73,6 +73,7 @@
   }
  ],
  "yok": {
+  "iki_sekme": "Kaydedilen iş yok: tarayıcıda yalnız dil ve son form ayarı saklanır (tercih, tek kayıt; son değiştiren sekmeninki kalır). Üretilen veri sekmenin belleğinde.",
   "esit": "Sayı eşitliği (özet, sekme rozeti, doğrulama, cevap anahtarı satırı) Node testlerinde kendi üretimden denetlenir (tests/tarama-bulgulari.test.mjs, tests/kalan-maddeler.test.mjs).",
   "dil": "TR/EN eşitliği tests/arayuz_test.py ve tests/i18n.test.mjs'te.",
   "gecersiz": "Geçersiz dönem, boyut, tohum ve ayar iletileri tests/arayuz_test.py ve tests/on-test-18-ara.test.mjs'te.",
@@ -81,5 +82,6 @@
   "dosya": "İndirilen zip'in içi Node testlerinde açılıp denetlenir (tests/core.test.mjs, tests/mcp.test.mjs).",
   "rastgele": "Rastgele yürüyüş hoyrat testinin maymun bölümünde (tests/ekran/hoyrat.py).",
   "duzen_anahtar": "Cevap anahtarı sekmesi bilerek NULL gösterir (kirli değer SQL NULL); ortak şablonun 'ekranda kalmış artık' denetiminde hariç tutma yok, bu sekme düzen listesine alınmadı (tests/arayuz_test.py bu sekmeyi açıyor)."
- }
+ },
+ "kayma": {"bekle": "#tabs [data-tab]"}
 }

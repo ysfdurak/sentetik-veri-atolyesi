@@ -1,7 +1,7 @@
 // Sentetik Veri Atölyesi arayüzü. Ayarlar formdan bir "tarif" nesnesine çevrilir; üretim Worker'da yapılır.
 // Ekrana yazılan her değer esc() ile kaçışlanır.
 import { t as tt, turAdi, metin, notYaz, kontrolAdi } from './i18n.js';
-import { SENARYOLAR, tarifDuzelt, tarifSorunlari, tarifUyarilari, varsayilanDonem, tanimAl, bolgeDestekli } from './uret.js';
+import { SENARYOLAR, tarifDuzelt, tarifSorunlari, tarifUyarilari, varsayilanDonem, tanimAl, bolgeDestekli, ayarVarsayilan } from './uret.js';
 import { TUM_TURLER, bolgeTurleri, ORAN, SATIR_ORAN } from './kirlet.js';
 import { DIYALEKTLER, adCevir } from './disa.js';
 import { fmtH, yuzde, dosyaAdlari } from './paket.js';
@@ -47,7 +47,7 @@ function cizForm() {
   $('bicimler').innerHTML = [['csv', 'CSV'], ['xlsx', 'Excel'], ['sql', 'SQL'], ['json', 'JSON']].map(([v, l]) => `<label><input type="checkbox" data-bicim="${v}"${S.bicim.has(v) ? ' checked' : ''}> ${l}</label>`).join('');
   $('diyalektler').hidden = !S.bicim.has('sql');
   $('diyalektler').innerHTML = `<span class="muted fs13">${esc(L('ay.diyalekt'))}:</span> ` + DIYALEKTLER.map(d => `<label><input type="checkbox" data-diy="${d}"${S.diy.has(d) ? ' checked' : ''}> ${esc(L('d.' + d))}</label>`).join('');
-  $('ozelAyar').innerHTML = tn.ayarlar.map(a => `<label><span>${esc(a[S.lang])}</span><span class="birim"><input type="number" data-ayar="${esc(a.id)}" min="${a.min}" max="${a.max}" step="${a.adim || (a.tur === 'tl' ? 1000 : 1)}" value="${esc(S.ayar[a.id] ?? a.varsayilan)}" inputmode="decimal"><i>${a.tur === 'yuzde' ? '%' : a.tur === 'binde' ? '‰' : a.tur === 'tl' ? 'TL' : ''}</i></span></label>`).join('');
+  $('ozelAyar').innerHTML = tn.ayarlar.map(a => `<label><span>${esc(a[S.lang])}</span><span class="birim"><input type="number" data-ayar="${esc(a.id)}" min="${a.min}" max="${a.max}" step="${a.adim || (a.tur === 'tl' ? 1000 : 1)}" value="${esc(S.ayar[a.id] ?? varsayilan(a))}" inputmode="decimal"><i>${a.tur === 'yuzde' ? '%' : a.tur === 'binde' ? '‰' : a.tur === 'tl' ? 'TL' : ''}</i></span></label>`).join('');
   if (!$('bas').value) donemYaz();
   $('donemNot').hidden = !tn.donemBoyut;
   if (!$('tohum').value) $('tohum').value = 2026;
@@ -79,6 +79,10 @@ function ayarGeriYukle() {
 // Varsayılan dönemi forma yazar (depoda boyuta bağlı). zorla = false ise yalnız tarihler hâlâ önceki varsayılandaysa
 // (kullanıcı kendi tarihini yazdıysa ezilmez).
 let sonVarsayilan = null;
+// Taban ücretin varsayılanı dönem başına bağlı: tarih değişince, kullanıcı ücrete kendisi yazmadıysa güncellenir
+let sonTaban = null;
+const varsayilan = a => { const v = ayarVarsayilan(a, S.senaryo, bolgeEtkin(), $('bas').value || varsayilanDonem(S.senaryo, S.boyut)[0]); if (a.id === 'taban') sonTaban = String(v); return v; };
+function tabanGuncelle() { const el = document.querySelector('[data-ayar="taban"]'); if (!el || sonTaban == null || el.value !== sonTaban || !/^\d{4}-\d{2}-\d{2}$/.test($('bas').value)) return; const a = tanimAl(S.senaryo, bolgeEtkin()).ayarlar.find(x => x.id === 'taban'); if (a) el.value = varsayilan(a); }
 function donemYaz(zorla = true) {
   const v = varsayilanDonem(S.senaryo, S.boyut === 'ozel' ? $('ozelSayi').value : S.boyut);
   if (!zorla && !(sonVarsayilan && $('bas').value === sonVarsayilan[0] && $('bit').value === sonVarsayilan[1])) return;
@@ -335,7 +339,7 @@ document.addEventListener('change', (ev) => {
   if (e.closest && e.closest('#ayar')) ayarKaydet();
 });
 document.addEventListener('focusin', (ev) => { const kb = ev.target.closest && ev.target.closest('.kirb'); if (kb) kirBilgi(kb); });
-document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('#ayar')) { ev.target.removeAttribute('aria-invalid'); bayatKontrol(); ayarKaydet(); } });
+document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('#ayar')) { ev.target.removeAttribute('aria-invalid'); if (ev.target.id === 'bas') tabanGuncelle(); bayatKontrol(); ayarKaydet(); } });
 const OKLAR = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 document.addEventListener('keydown', (ev) => {
   const t = ev.target; if (!t.getAttribute) return;

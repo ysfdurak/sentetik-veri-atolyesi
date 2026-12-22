@@ -6,6 +6,16 @@ import { Weighted } from '../rng.js';
 import { gunBilgisi, iso, gun, yil, isGunuSay, isGunuEkle } from '../takvim.js';
 import { IK, aciklamaEkle } from './aciklama.js';
 import { s, tablo, kisi } from '../ortak.js';
+import { ASGARI_BRUT } from '../sozluk.js';
+
+/**
+ * Taban ücretin varsayılanı dönemin başladığı yıla bağlıdır: en alt pozisyonun bandı o yılın brüt asgari ücretinin yaklaşık %16 üstünde başlar.
+ * Eskiden her dönemde 30.000 TL'ydi; 2023'te en düşük ücretli bile TÜİK'in ortalama brüt ücretinden (23.789 TL, Kasım 2023) fazla kazanıyordu.
+ */
+export function varsayilanTaban(bas, zam = 35) {
+  const y = Math.min(2026, Math.max(2020, +String(bas).slice(0, 4) || 2023)), ocak = /-01-01$/.test(bas) ? 1 + zam / 100 : 1;
+  return Math.max(5000, Math.round(ASGARI_BRUT[y] * 1.16 / (0.85 * 0.85 * ocak) / 500) * 500);
+}
 
 export const tanim = {
   id: 'ik',
@@ -18,7 +28,7 @@ export const tanim = {
   enKisa: { ay: 3 }, // izin, devamsızlık ve devir oranı kısa dönemde anlamsız (S33)
   ayarlar: [
     { id: 'devir', tur: 'yuzde', varsayilan: 18, min: 0, max: 80, tr: 'Yıllık çalışan devir oranı', en: 'Yearly employee turnover' },
-    { id: 'taban', tur: 'tl', varsayilan: 30000, min: 5000, max: 500000, tr: 'Dönem başı taban brüt ücret (temsilî)', en: 'Base gross salary at start (illustrative)' },
+    { id: 'taban', tur: 'tl', varsayilan: 16000, min: 5000, max: 500000, tr: 'Dönem başı taban brüt ücret (temsilî)', en: 'Base gross salary at start (illustrative)' },
     { id: 'zam', tur: 'yuzde', varsayilan: 35, min: 0, max: 100, tr: 'Ocak ayı yıllık zam', en: 'Yearly raise in January' }
   ],
   tablolar: () => aciklamaEkle([

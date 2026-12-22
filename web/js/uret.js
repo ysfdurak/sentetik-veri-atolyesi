@@ -20,7 +20,7 @@ const senaryoVar = sen => typeof sen === 'string' && Object.hasOwn(SENARYOLAR, s
 export const bolgeDestekli = sen => typeof sen === 'string' && Object.hasOwn(INTL, sen);
 export const senaryoModul = (sen, bolge) => (bolge === 'intl' && bolgeDestekli(sen) && INTL[sen]) || (senaryoVar(sen) && SENARYOLAR[sen]) || SENARYOLAR.eticaret;
 export const tanimAl = (sen, bolge) => senaryoModul(sen, bolge).tanim;
-export const SURUM = '0.6.2';
+export const SURUM = '0.7.0';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
 export const TOHUM_UST = 2147483646;
 const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];
@@ -57,13 +57,15 @@ export function enKisaBitis(senaryo, bas) {
 // Eksik alanları varsayılanla doldurur ve sınırları uygular
 // YYYY-AA-GG ve takvimde gerçekten olan bir gün (2025-02-30 gibi değerler varsayılana düşer)
 const gecerliTarih = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && (d => !isNaN(d) && d.toISOString().slice(0, 10) === v)(new Date(v + 'T00:00:00Z'));
+/** Ayarın varsayılanı: İK (Türkiye) taban ücreti dönemin başladığı yılın asgari ücretine göre, ötekiler sabit. */
+export const ayarVarsayilan = (a, sen, bolge, bas, zam) => (a.id === 'taban' && sen === 'ik' && bolge !== 'intl' ? ik.varsayilanTaban(bas, Number.isFinite(+zam) && zam !== '' && zam != null ? +zam : 35) : a.varsayilan);
 export function tarifDuzelt(t = {}) {
   const sen = senaryoVar(t.senaryo) ? t.senaryo : 'eticaret';
   const bolge = t.bolge === 'intl' && bolgeDestekli(sen) ? 'intl' : 'tr';
   const tn = tanimAl(sen, bolge);
   const boyut = typeof t.boyut === 'number' ? t.boyut : (tn.boyut[t.boyut] ? t.boyut : 'kucuk');
-  const ayar = {};
-  for (const a of tn.ayarlar) { const v = t.ayar && t.ayar[a.id]; ayar[a.id] = Number.isFinite(+v) && v !== '' && v != null ? Math.min(a.max, Math.max(a.min, +v)) : a.varsayilan; }
+  const ayar = {}, bas0 = gecerliTarih(t.bas) ? t.bas : varsayilanDonem(sen, boyut)[0];
+  for (const a of tn.ayarlar) { const v = t.ayar && t.ayar[a.id]; ayar[a.id] = Number.isFinite(+v) && v !== '' && v != null ? Math.min(a.max, Math.max(a.min, +v)) : ayarVarsayilan(a, sen, bolge, bas0, t.ayar && t.ayar.zam); }
   const kir = t.kirlilik || {};
   return {
     surum: SURUM, senaryo: sen, boyut,

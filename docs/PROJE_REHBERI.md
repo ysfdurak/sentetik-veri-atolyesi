@@ -221,3 +221,17 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 - **2026-12-14 · 0.3.0:** Çok gözlü taramadan kalan maddeler: ad havuzu, benzersiz ürün adı, türe göre desi, kayıtta 18 yaş, iade nedenleri, ayrılan yöneticinin ekibi, 65 yaş sınırı, azalan adet dağılımı, ortak sipariş numarası biçimi, inandırıcı yetim anahtar, her sütuna açıklama, İngilizce dosya adları, onay kutusu boyu, ilişki şemasında Sığdır, paketleme yüzdesi, ayarların hatırlanması.
 - **2026-12-14 · 0.2.0:** Çok gözlü tarama düzeltmeleri ve kullanıcı kararları (ayrıntı RELEASE_NOTES.md).
 - **2026-11-26 · 0.1.0:** İlk sürüm. Kullanıcı gözüyle inceleme sonrası: telefonda sonuca kaydırma ve "Sonuca git" bağlantısı, doğrulama tablosunun telefona sığması, EN yüzde biçimi, geçersiz tarihlerin varsayılana düşmesi, iki öznitelik kaçışı (güvenlik taraması).
+
+### Gerçekçiliği kim ölçüyor? (0.7.0, 22 Aralık 2026)
+
+"Doğrulama" sekmesi hedef ile gerçekleşeni karşılaştırıyordu, ama hedefi de biz yazmıştık. Veriyi dış kaynaklarla karşılaştırınca iki sayı açık kaldı:
+
+| Ölçü | Bizde | Dış kaynak | Sonuç |
+|---|---|---|---|
+| Ortalama teslim süresi | 73 saat | 42,2 saat (Ticaret Bakanlığı, 2025) | 46 saate çekildi |
+| 2023'te en düşük ücret bandı | 29.260 TL | Asgari ücret 13.414,50 TL; ortalama brüt 23.789 TL (TÜİK) | 15.610 TL; varsayılan dönemin yılına bağlandı |
+| Saatte toplanan satır | 45,6 | En iyiler 70 ve üstü (WERC 2025) | Uygun |
+| Toplama hatası | %0,39 | En iyilerde %0,32 | Uygun |
+| İlk %20 müşterinin ciro payı | %57 | %75 (UCI Online Retail, toptan alıcılar dahil) | Makul: tüketiciye satışta yoğunlaşma daha düşük |
+
+**Ders:** Kendi hedefini tutturmak gerçekçilik kanıtı değildir. **Mülakat sorusu:** "Sentetik verinin gerçekçi olduğunu nasıl savunursun?" Her ana ölçü için bir dış kaynak gösteririm ve testte o kaynakla karşılaştırırım.

@@ -28,9 +28,10 @@ const TR_HARF = /[ğĞıİşŞ]/; // Türkçeye özgü harfler (ç, ö, ü Alman
 // Değişikliğin yalnız personel.ise_giris / isten_cikis ile sınırlı kaldığı tests/hdk-personel.test.mjs'te 0.5.0 koduyla
 // alınmış "bu sütunlar hariç" anlık görüntüsüyle denetlenir. Eski değerler: 38030dde41cbafdc, 781006e3cd2965d4,
 // 05e2283d7156aa43, d9b06d29f8de1975.
+// 0.7.0: e-ticaret anlık görüntüleri bilinçli olarak yenilendi (kargo süresi resmî ortalamaya çekildi: 73 → 46 saat). Eski değerler git geçmişinde.
 const ONCE = {
-  'eticaret|1500|1|tr': '3e7d9dc82c4f7a42', 'eticaret|1500|1|en': '231257dfe855b85d', 'eticaret|1500|2026|tr': '335f3c7883d52436', 'eticaret|1500|2026|en': '5a26152b2d12026f',
-  'eticaret|kucuk|1|tr': '2a2da50ecd09fc48', 'eticaret|kucuk|1|en': '10b58ba274f3bc79', 'eticaret|kucuk|2026|tr': 'ba487e2ac320dbc1', 'eticaret|kucuk|2026|en': '51656bbd8df3f639',
+  'eticaret|1500|1|tr': 'c011be4275025f01', 'eticaret|1500|1|en': '76fa3301109e7bff', 'eticaret|1500|2026|tr': 'ed6237611b3dabea', 'eticaret|1500|2026|en': '723801e2b9a03d6c',
+  'eticaret|kucuk|1|tr': 'af68979aae682b84', 'eticaret|kucuk|1|en': '1ccb7b9d86edb4af', 'eticaret|kucuk|2026|tr': 'ed284c74fc32f4f1', 'eticaret|kucuk|2026|en': '95f6596b94226bc8',
   'depo|8000|1|tr': '52189b2a026481dd', 'depo|8000|1|en': '0b1ebbaa14706eed', 'depo|8000|2026|tr': '57f8847e02263e96', 'depo|8000|2026|en': '6adbdcbf1324d7c6',
   'ik|120|1|tr': '608b8169c5835c7f', 'ik|120|1|en': 'c45088e2455d4e30', 'ik|120|2026|tr': '1d226a83a4865d3d', 'ik|120|2026|en': '25ad2960f00821fa'
 };
@@ -38,7 +39,8 @@ test('Türkiye bölgesi: aynı tohumla 0.3.0 ile bayt bayt aynı veri (temiz, ki
   for (const [k, beklenen] of Object.entries(ONCE)) {
     const [senaryo, b, t, dil] = k.split('|'), boyut = /^\d+$/.test(b) ? +b : b, tohum = +t;
     for (const bolge of [undefined, 'tr']) {
-      const r = uret({ senaryo, boyut, tohum, kirlilik: { duzey: 'orta' }, dil, bolge });
+      // 0.7.0: İK'da yalnız taban ücretin varsayılanı değişti; eski varsayılan (30.000) açık yazılınca veri aynı kalır
+      const r = uret({ senaryo, boyut, tohum, kirlilik: { duzey: 'orta' }, dil, bolge, ...(senaryo === 'ik' ? { ayar: { taban: 30000 } } : {}) });
       assert.equal(r.tarif.bolge, 'tr');
       const p = [JSON.stringify(r.tablolar.map(x => [x.ad, x.en, x.sutunlar.map(c => [c.ad, c.en, c.tur]), x.satirlar])),
         JSON.stringify(r.kirli.tablolar.map(x => x.satirlar)), JSON.stringify(r.kirli.anahtar), JSON.stringify(r.kirli.ozet),

@@ -77,7 +77,7 @@ test('S06/S36: İngilizce sözlükte yabancı anahtarlar İngilizce adlara gider
     // tarif tablosunda iç kodlar (kucuk, agir, iade) değil okunur adlar (S40)
     assert.doesNotMatch(md, /\| (kucuk|orta|buyuk|hafif|agir|iade|iptal|enflasyon|buyume|verim|hata|devir|taban|zam) \|/);
     if (senaryo === 'eticaret') assert.match(md, /\| Return rate \(lines\) \| 7% \|\n\| Cancellation rate \| 3% \|/);
-    if (senaryo === 'ik') assert.match(md, /\| Base gross salary at start \(illustrative\) \| 30,000 TL \|/);
+    if (senaryo === 'ik') assert.match(md, /\| Base gross salary at start \(illustrative\) \| 16,000 TL \|/);
   }
 });
 

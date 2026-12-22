@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.7.0 · 22 Aralık 2026 (resmî ölçülerle ayar)
+
+- **Kargo süresi gerçeğe çekildi.** Ortalama teslim 73 saat çıkıyordu; Ticaret Bakanlığı'nın 2025 ortalaması 42,2 saat. Şimdi yaklaşık 46 saat. Aynı tohumla e-ticaret (Türkiye) verisinde teslim zamanı ve ona bağlı alanlar (iade tarihi, kapıda ödeme zamanı) değişir; siparişler aynı kalır.
+- **İK ücretleri gerçeğe çekildi.** Varsayılan taban ücret 30.000 TL'ydi; 2023'te en düşük ücretli bile ülke ortalamasından fazla kazanıyordu. Varsayılan artık dönemin başladığı yılın asgari ücretine göre bulunur (2023 için 16.000 TL). Ücreti kendin yazdıysan ya da kayıtlı tarif dosyan varsa hiçbir şey değişmez.
+- **English.** Turkish defaults now match official figures: delivery averages about 46 hours (it was 73) and base salaries follow the minimum wage of the year the period starts. Saved recipes with an explicit salary give the same data as before.
+
 ## 0.6.2 · 22 Aralık 2026 (kurum paketi)
 
 - **Kurum paketi: nginx örneği düzeldi.** Örnek ayarla kurulunca tarayıcı uygulamayı açmak yerine dosyayı indiriyordu. Önceki paketi nginx'e kuranlar `types {` satırının üstüne `include /etc/nginx/mime.types;` ekleyerek de düzeltebilir.

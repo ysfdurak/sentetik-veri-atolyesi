@@ -214,6 +214,8 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 
 ## 13. Değişiklik günlüğü
 
+- **22 Aralık 2026 · ortak çatı:** Ortak arayüz parçası bağlandı: odaktaki sayı alanı fare tekerleğiyle değişmez.
+
 - **2026-12-15 · 0.5.1:** Türkiye depo personel tarihleri: kapalı HDK'ye kapanıştan sonra işe giriş ve ayrılış < işe giriş düzeltildi (yalnız ilgili satırlarda `ise_giris`/`isten_cikis` değişir), iki yeni kontrol satırı, işe başlamadan ayrılan koruması International'a da eklendi (International verisi değişmedi).
 - **2026-12-15 · 0.5.0:** International depo (beş depo + kapalı depo, yerel saat ve vardiya, ülke tatili, Almanya'da pazar kapalı, İngilizce durum kodları) ve International İK (ülkeye göre yıllık izin kuralı ve dayanağı, yerel parada yıllık ücret bandı, şirket geneli zam, USD karşılığı). Bölge seçimi üç senaryoda açık. E-ticaret International'da çıkış deposu ülkesi ve ondalık hatası yalnız para sütunlarında. Türkiye bölgesi bayt bayt aynı.
 - **2026-12-15 · 0.4.0:** Veri bölgesi: International e-ticaret (altı ülke, yerel para + USD ve kur tablosu, ülkeye göre ad/şehir/tatil/kargo/iade, İngilizce sabit listeler, 5 yeni kirli tür). Türkiye bölgesi aynı tohumla 0.3.0 ile bayt bayt aynı. Depo ve İK için International kalan iş.

@@ -5,6 +5,7 @@ import { SENARYOLAR, tarifDuzelt, tarifSorunlari, tarifUyarilari, varsayilanDone
 import { TUM_TURLER, bolgeTurleri, ORAN, SATIR_ORAN } from './kirlet.js';
 import { DIYALEKTLER, adCevir } from './disa.js';
 import { fmtH, yuzde, dosyaAdlari } from './paket.js';
+import { sayiAlaniKoru } from './ortak-arayuz.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -309,7 +310,7 @@ function sozluk() { return `<pre class="md">${esc(S.ozet.sozluk[S.lang + '|' + S
 
 // --- olaylar ---
 // Tur 2: sayfa tekerlekle kaydırılırken odaktaki sayı alanı (iade %, enflasyon…) fark edilmeden değişiyordu (7 → 6); üretilen veri başka ayarla çıkardı
-document.addEventListener('wheel', ev => { const e = ev.target; if (e instanceof HTMLInputElement && e.type === 'number' && document.activeElement === e) e.blur(); }, { passive: true, capture: true });
+sayiAlaniKoru();
 document.addEventListener('click', (ev) => {
   const kb = ev.target.closest('.kirb'); if (kb) { kirBilgi(kb); return; }
   if (ev.target.closest('#yenidenBtn')) { S.kullanici = true; uret(); return; }

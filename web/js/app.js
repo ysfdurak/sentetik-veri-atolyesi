@@ -28,6 +28,7 @@ function seg(el, items, cur, name) {
 function cizForm() {
   document.documentElement.lang = S.lang;
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = L(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const cift of el.dataset.i18nAttr.split(',')) { const [ad, k] = cift.split(':'); el.setAttribute(ad, L(k)); }
   document.title = `${L('brand')} · ${S.lang === 'tr' ? 'Türkiye\'ye uygun ya da uluslararası, tutarlı sentetik veri setleri' : 'Consistent synthetic datasets for Türkiye or an international company'}`;
   const bolge = bolgeEtkin(), tn = tanimAl(S.senaryo, bolge), destek = bolgeDestekli(S.senaryo);
   // bölge seçimi yalnız International'ı tamamlanmış senaryoda açık (diğerlerinde International düğmesi kapalı ve nedeni yazılı)

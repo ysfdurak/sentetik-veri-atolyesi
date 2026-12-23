@@ -43,3 +43,34 @@ export function perakende(tl) {
 }
 export const r2 = x => Math.round(x * 100) / 100;
 export { gunBilgisi };
+
+/** Bir yöneticiye bağlı kişi sayısı bu sınıra gelince sıradaki yönetici alır; hepsi doluysa en küçük ekibe eklenir. */
+export const EKIP = 15;
+/**
+ * Kim kime bağlı: kişi { id, di (departman), sv (seviye), giris, cikis, yon }. Adaylar departman ve seviyeye göre ayrı listelerde durur.
+ * Eskiden her atamada bütün çalışanlar taranıyordu (33 bin kişide 85 sn) ve herkes ilk uygun yöneticiye bağlanıyordu:
+ * 5 bin kişilik veride tek yöneticinin yüzlerce doğrudan bağlısı oluyordu (23 Aralık 2026).
+ */
+export function yoneticiler(yaz) {
+  const havuz = new Map(), ekip = new Map();
+  const liste = (di, sv) => { const k = di * 10 + sv; if (!havuz.has(k)) havuz.set(k, []); return havuz.get(k); };
+  const say = x => ekip.get(x.id)?.size || 0;
+  const bagla = (o, y) => { if (o.yon) ekip.get(o.yon)?.delete(o); o.yon = y ? y.id : null; if (y) { if (!ekip.has(y.id)) ekip.set(y.id, new Set()); ekip.get(y.id).add(o); } yaz(o); };
+  const sec = (o, sv) => {
+    let az = null;
+    for (const x of liste(o.di, sv)) if (x !== o && x.giris <= o.giris + 400) { const n = say(x); if (n < EKIP) return x; if (!az || n < say(az)) az = x; }
+    return az;
+  };
+  const ata = o => { for (let sv = o.sv + 1; sv <= 5; sv++) { const y = sec(o, sv); if (y) return bagla(o, y); } bagla(o, null); };
+  return {
+    ekle: o => liste(o.di, o.sv).push(o), ata,
+    // dönem başı kadrosunda bu departmana bir yönetici daha gerekli mi (kıdemliler yöneticilerin ekibine sığmıyorsa)
+    yoneticiGerek: di => liste(di, 3).length >= EKIP * liste(di, 4).length,
+    // ayrılanın ekibi yeniden atanır; uygun kimse yoksa yerine gelen (n) alır
+    ayril: (o, n) => {
+      const l = liste(o.di, o.sv); l.splice(l.indexOf(o), 1); if (o.yon) ekip.get(o.yon)?.delete(o);
+      const e = [...(ekip.get(o.id) || [])]; ekip.delete(o.id);
+      for (const x of e) { x.yon = null; ata(x); if (x.yon == null && n && n.sv > x.sv) bagla(x, n); }
+    }
+  };
+}

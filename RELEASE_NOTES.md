@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.7.1 · 23 Aralık 2026 (büyük İK verisi)
+
+- **Büyük İK verisi hızlandı.** 33.000 kişilik (en büyük) İK verisi 85 saniye sürüyordu, şimdi yaklaşık 8 saniye.
+- **Ekip büyüklükleri gerçeğe çekildi.** Herkes departmandaki ilk uygun yöneticiye bağlanıyordu: 2.000 kişilik veride bir kişinin 200'den fazla doğrudan bağlısı oluyordu. Artık bir yöneticiye 15 kişi bağlanınca sıradaki yönetici alıyor, büyük departmanda yönetici sayısı da artıyor. Aynı tohumla 100 kişiye kadar veri değişmez; daha büyük İK verisinde yönetici alanı ve departman kadrosu değişir.
+- **English.** The largest HR dataset (33,000 people) now takes about 8 seconds instead of 85. Direct reports are spread over managers (about 15 each) instead of all going to the first one. With the same seed, HR data above 100 people changes.
+
 ## 0.7.0 · 22 Aralık 2026 (resmî ölçülerle ayar)
 
 - **Kargo süresi gerçeğe çekildi.** Ortalama teslim 73 saat çıkıyordu; Ticaret Bakanlığı'nın 2025 ortalaması 42,2 saat. Şimdi yaklaşık 46 saat. Aynı tohumla e-ticaret (Türkiye) verisinde teslim zamanı ve ona bağlı alanlar (iade tarihi, kapıda ödeme zamanı) değişir; siparişler aynı kalır.

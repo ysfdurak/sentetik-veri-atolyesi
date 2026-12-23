@@ -12,7 +12,7 @@ import { iso, gun, yil, ay, ayGunu, ayAnahtari } from '../takvim.js';
 import { calismaGunuMu, calismaGunuSay, calismaGunuEkle } from '../takvim-intl.js';
 import { ULKE, ULKELER, DEPT_INTL, SEVIYE_INTL, UNVAN_DEPO_INTL, ULKE_PAY_DEPO, ULKE_PAY_SATIS, ULKE_PAY_MERKEZ, OFIS_SEHRI, IZIN_KURALI, UCRET_TABAN, AYRILIS_INTL, EGITIM_INTL, IZIN_TUR_INTL, ONAY_INTL, DEVAMSIZLIK_INTL, DEPOLAR_INTL, SIRKET } from '../sozluk-intl.js';
 import { IK_INTL, aciklamaEkle } from './aciklama.js';
-import { s, tablo } from '../ortak.js';
+import { s, tablo, yoneticiler } from '../ortak.js';
 import { ULKE_FK, ulkeTablo, ulkeDoldur, kurTablo, kurDoldur, usdKarsilik, kisiIntl } from './intl-ortak.js';
 
 const P_FK = { fk: 'personel.personel_id', en: 'employee_id' };
@@ -120,6 +120,7 @@ function uret(ctx) {
   const deptW = new Weighted(DEPT_INTL.map((_, i) => i), DEPT_INTL.map(d => d[2]));
   const sevW = new Weighted(SEVIYE_INTL.map(x => x[0]), SEVIYE_INTL.map(x => x[2]));
   const per = T.personel.satirlar; const kisiler = [];
+  const kadro = yoneticiler(o => { per[o.id - 1][11] = o.yon; });
   const yeni = (di, sv, giris, ulke) => {
     const dad = DEPT_INTL[di][0], u = ulke || deptUlkeW[di].pick(r.per);
     const p = kisiIntl(r.per, u, dad === 'Warehouse Operations' ? 0.3 : 0.5);
@@ -129,19 +130,18 @@ function uret(ctx) {
     const dogum = giris - Math.round(yas * 365.25) - r.per.int(0, 364);
     const pz = poz.find(x => x.di === di && x.sv === sv), b = pz.bant[u];
     const o = { id: kisiler.length + 1, di, sv, giris, cikis: null, dogum, poz: pz, ulke: u, ucret: r.per.float(b.alt, b.ust) * zamCarpani(giris), yon: null };
-    kisiler.push(o);
+    kisiler.push(o); kadro.ekle(o);
     const sehir = DEPO_DEPT.has(dad) ? depoSehirW[u].pick(r.per) : OFIS_SEHRI[u];
     per.push([o.id, `E${String(o.id).padStart(6, '0')}`, p.ad, p.soyad, p.cins, iso(dogum), iso(giris), null, null, di + 1, pz.id, null, u, sehir, sv >= 3 ? (r.per.chance(0.65) ? 'Bachelor\'s degree' : 'Master\'s degree') : EGITIM.pick(r.per), ULKE[u].para, 0, null, 0]);
     return o;
   };
   DEPT_INTL.forEach((_, di) => { yeni(di, 5, bas - r.per.int(800, 5000)); yeni(di, 4, bas - r.per.int(400, 4000)); });
-  while (kisiler.length < N) { const di = deptW.index(r.per), sv = Math.min(3, sevW.pick(r.per)); yeni(di, sv, bas - Math.round(r.per.exp(1400)) - 1); }
-  const yoneticiAta = o => { const ust = kisiler.filter(x => x.di === o.di && x.sv > o.sv && x !== o && !x.cikis && x.giris <= o.giris + 400).sort((a, b) => a.sv - b.sv); o.yon = ust.length ? (ust.find(x => x.sv === Math.min(5, o.sv + 1)) || ust[0]).id : null; per[o.id - 1][11] = o.yon; };
-  kisiler.forEach(yoneticiAta);
+  while (kisiler.length < N) { const di = deptW.index(r.per), sec = sevW.pick(r.per), sv = sec === 4 && kadro.yoneticiGerek(di) ? 4 : Math.min(3, sec); yeni(di, sv, bas - Math.round(r.per.exp(1400)) - 1); }
+  kisiler.forEach(kadro.ata);
   const ort = ayar.devir / 100 / 365;
   for (let g = bas; g <= bit; g++) {
-    const aktif = kisiler.filter(x => !x.cikis && x.giris <= g);
-    for (const o of aktif) {
+    for (let k = 0, son = kisiler.length; k < son; k++) {
+      const o = kisiler[k]; if (o.cikis || o.giris > g) continue;
       const p = ort * DEPT_INTL[o.di][3] / DEPT_NORM * (o.sv >= 4 ? 0.5 : 1) * (g - o.giris < 120 ? 1.5 : 1);
       if (r.per.chance(p)) {
         o.cikis = g; const yas = (g - o.dogum) / 365.25;
@@ -149,8 +149,8 @@ function uret(ctx) {
         per[o.id - 1][7] = iso(g); per[o.id - 1][8] = neden;
         const gy = g + r.per.int(14, 42);
         const n = gy <= bit ? yeni(o.di, o.sv, gy, o.ulke) : null;
-        if (n) yoneticiAta(n);
-        for (const x of kisiler) if (x.yon === o.id && !x.cikis) { x.yon = null; yoneticiAta(x); if (x.yon == null && n && n.sv > x.sv) { x.yon = n.id; per[x.id - 1][11] = n.id; } }
+        if (n) kadro.ata(n);
+        kadro.ayril(o, n);
       }
     }
     if (ilerleme && (g - bas) % 60 === 0) ilerleme((g - bas) / (bit - bas + 1) * 0.5);

@@ -224,6 +224,9 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 - **2026-12-14 · 0.2.0:** Çok gözlü tarama düzeltmeleri ve kullanıcı kararları (ayrıntı RELEASE_NOTES.md).
 - **2026-11-26 · 0.1.0:** İlk sürüm. Kullanıcı gözüyle inceleme sonrası: telefonda sonuca kaydırma ve "Sonuca git" bağlantısı, doğrulama tablosunun telefona sığması, EN yüzde biçimi, geçersiz tarihlerin varsayılana düşmesi, iki öznitelik kaçışı (güvenlik taraması).
 
+### En büyük veride ne oluyordu? (0.7.1, 23 Aralık 2026)
+Her senaryo en büyük boyutuyla üretildi (1 milyonun üstünde satır): yetim yabancı anahtar yok, cevap anahtarı kirli veriyi temizine birebir çeviriyor. İK'da ise iki sorun çıktı. Yönetici ataması her kişi için bütün çalışanları tarıyordu; kişi sayısı iki katına çıkınca süre dört katına çıkıyordu (33 bin kişide 85 sn). Ayrıca herkes ilk uygun yöneticiye bağlanıyordu, 5 bin kişilik veride bir kişinin yüzlerce doğrudan bağlısı oluyordu. `ortak.js`'teki `yoneticiler()` adayları departman ve seviyeye göre ayrı tutar, ekip 15 kişi olunca sıradakine geçer. Test: `tests/buyuk-ik.test.mjs`.
+
 ### Gerçekçiliği kim ölçüyor? (0.7.0, 22 Aralık 2026)
 
 "Doğrulama" sekmesi hedef ile gerçekleşeni karşılaştırıyordu, ama hedefi de biz yazmıştık. Veriyi dış kaynaklarla karşılaştırınca iki sayı açık kaldı:

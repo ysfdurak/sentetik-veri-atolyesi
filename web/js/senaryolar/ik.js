@@ -5,7 +5,7 @@
 import { Weighted } from '../rng.js';
 import { gunBilgisi, iso, gun, yil, isGunuSay, isGunuEkle } from '../takvim.js';
 import { IK, aciklamaEkle } from './aciklama.js';
-import { s, tablo, kisi } from '../ortak.js';
+import { s, tablo, kisi, yoneticiler } from '../ortak.js';
 import { ASGARI_BRUT } from '../sozluk.js';
 
 /**
@@ -99,6 +99,7 @@ function uret(ctx) {
   const deptW = new Weighted(DEPT.map((_, i) => i), DEPT.map(d => d[2]));
   const sevW = new Weighted(SEVIYE.map(x => x[0]), SEVIYE.map(x => x[2]));
   const per = T.personel.satirlar; const kisiler = [];
+  const kadro = yoneticiler(o => { per[o.id - 1][11] = o.yon; });
   const zamOrani = ayar.zam / 100;
   const yeni = (di, sv, giris) => {
     const p = kisi(r.per, DEPT[di][0] === 'Depo Operasyonu' ? 0.2 : 0.5);
@@ -112,22 +113,21 @@ function uret(ctx) {
     // (eskiden dönem başı bandından başlıyordu: 2026'da işe giren 2023 ücretini alıyor, taban ücretin altında kalıyordu)
     const bantZam = zamCarpani(giris);
     const o = { id: kisiler.length + 1, di, sv, giris, cikis: null, dogum, poz: pz, ucret: r.per.float(pz.alt, pz.ust) * bantZam, yon: null };
-    kisiler.push(o);
+    kisiler.push(o); kadro.ekle(o);
     const iller = CALISMA_ILI[DEPT[di][0]] || ['İstanbul'];
     per.push([o.id, `S${String(o.id).padStart(5, '0')}`, p.ad, p.soyad, p.cins, iso(dogum), iso(giris), null, null, di + 1, pz.id, null, r.per.pick(iller), sv >= 3 ? (r.per.chance(0.7) ? 'Lisans' : 'Yüksek lisans') : EGITIM.pick(r.per), 0]);
     return o;
   };
   // dönem başındaki kadro: her departmanda en az bir yönetici (4) ve bir direktör (5) olur
   DEPT.forEach((_, di) => { yeni(di, 5, bas - r.per.int(800, 5000)); yeni(di, 4, bas - r.per.int(400, 4000)); });
-  while (kisiler.length < N) { const di = deptW.index(r.per), sv = Math.min(3, sevW.pick(r.per)); yeni(di, sv, bas - Math.round(r.per.exp(1400)) - 1); }
+  while (kisiler.length < N) { const di = deptW.index(r.per), sec = sevW.pick(r.per), sv = sec === 4 && kadro.yoneticiGerek(di) ? 4 : Math.min(3, sec); yeni(di, sv, bas - Math.round(r.per.exp(1400)) - 1); }
   // yönetici ataması: departmandaki üst seviyeye
-  const yoneticiAta = (o) => { const ust = kisiler.filter(x => x.di === o.di && x.sv > o.sv && x !== o && (!x.cikis) && x.giris <= o.giris + 400).sort((a, b) => a.sv - b.sv); o.yon = ust.length ? (ust.find(x => x.sv === Math.min(5, o.sv + 1)) || ust[0]).id : null; per[o.id - 1][11] = o.yon; };
-  kisiler.forEach(yoneticiAta);
+  kisiler.forEach(kadro.ata);
   // devir: günlük olasılıkla ayrılış, yerine 2-6 hafta sonra yeni alım (aynı departman ve seviye)
   const ort = ayar.devir / 100 / 365;
   for (let g = bas; g <= bit; g++) {
-    const aktif = kisiler.filter(x => !x.cikis && x.giris <= g);
-    for (const o of aktif) {
+    for (let k = 0, son = kisiler.length; k < son; k++) {
+      const o = kisiler[k]; if (o.cikis || o.giris > g) continue;
       const p = ort * DEPT[o.di][3] / DEPT_NORM * (o.sv >= 4 ? 0.5 : 1) * (g - o.giris < 120 ? 1.5 : 1);
       if (r.per.chance(p)) {
         o.cikis = g; const yas = (g - o.dogum) / 365.25;
@@ -137,8 +137,8 @@ function uret(ctx) {
         // S25: ayrılanın ekibi her durumda yeniden atanır. Eskiden yalnız yerine gelen kişi dönem içinde başlıyorsa atanıyordu;
         // dönemin son haftalarında ayrılan yöneticinin ekibi ayrılmış kişiye bağlı kalıyordu.
         const n = gy <= bit ? yeni(o.di, o.sv, gy) : null;
-        if (n) yoneticiAta(n);
-        for (const x of kisiler) if (x.yon === o.id && !x.cikis) { x.yon = null; yoneticiAta(x); if (x.yon == null && n && n.sv > x.sv) { x.yon = n.id; per[x.id - 1][11] = n.id; } }
+        if (n) kadro.ata(n);
+        kadro.ayril(o, n);
       }
     }
     if (ilerleme && (g - bas) % 60 === 0) ilerleme((g - bas) / (bit - bas + 1) * 0.5);

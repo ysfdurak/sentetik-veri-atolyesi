@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SENARYOLAR, tanimAl } from '../web/js/uret.js';
+import { SENARYOLAR, tanimAl, bolgeDestekli } from '../web/js/uret.js';
+import { DICT } from '../web/js/i18n.js';
 import { TURLER, TURLER_INTL } from '../web/js/kirlet.js';
 import { DIYALEKTLER } from '../web/js/disa.js';
 import { MIN_YIL, MAX_YIL } from '../web/js/takvim.js';
@@ -44,5 +45,22 @@ test('hata türü, diyalekt, bayram yılları, MCP araç sayısı', () => {
   const server = R('mcp/server.mjs');
   assert.equal((server.match(/server\.registerTool\('/g) || []).length, 4);
   assert.ok(server.includes(`(${yil})`), 'MCP tarif açıklaması');
-  assert.match(R('docs/PROJE_REHBERI.md'), /\| `mcp\/server\.mjs` \| 4 araç/);
+  assert.match(R('docs/PROJE.md'), /\| `mcp\/server\.mjs` \| 4 araç/);
+});
+
+// SNT-03 (24 Aralık 2026): uluslararası veri 0.5.0'da üç senaryoya yayıldı, giriş metni "e-ticarette istersen" demeye devam etti;
+// README "65 test" diyordu, 77 vardı. Test sayısı artık yazılmaz (her değişiklikte eskir), kapsam cümlesi koddan denetlenir.
+test('SNT-03: giriş metni ve README, International olan bütün senaryoları anlatır; README test sayısı yazmaz', () => {
+  assert.deepEqual(Object.keys(SENARYOLAR).filter(s => bolgeDestekli(s)), Object.keys(SENARYOLAR), 'bir senaryodan International çıkarsa giriş metni de değişmeli');
+  const html = R('web/index.html');
+  assert.equal(html.match(/<p class="lead"[^>]*>([^<]*)</)[1], DICT.tr.lead, 'HTML ile katalog aynı');
+  assert.doesNotMatch(html, /uluslararası \(e-ticaret\)/, 'paylaşım açıklaması');
+  for (const [ad, m] of [['giriş TR', DICT.tr.lead], ['giriş EN', DICT.en.lead]]) {
+    assert.doesNotMatch(m, /e-ticarette istersen|\(e-commerce\)/, ad + ' kapsamı e-ticaretle sınırlıyor');
+    assert.match(m, /altı ülke|six countries/, ad);
+  }
+  const en = readme.split('\n## English\n')[1].trim().split('\n')[0];
+  assert.match(en, /International/, 'README İngilizce ilk cümle'); assert.doesNotMatch(en, /Turkey-specific/);
+  assert.match(readme.split('\n').find(l => l.startsWith("Türkiye'ye uygun")), /altı ülke/, 'README Türkçe ilk cümle');
+  assert.doesNotMatch(readme, /\b\d+ tests?\b/, 'README test sayısı yazmaz');
 });

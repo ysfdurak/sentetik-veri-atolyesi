@@ -20,7 +20,7 @@ const senaryoVar = sen => typeof sen === 'string' && Object.hasOwn(SENARYOLAR, s
 export const bolgeDestekli = sen => typeof sen === 'string' && Object.hasOwn(INTL, sen);
 export const senaryoModul = (sen, bolge) => (bolge === 'intl' && bolgeDestekli(sen) && INTL[sen]) || (senaryoVar(sen) && SENARYOLAR[sen]) || SENARYOLAR.eticaret;
 export const tanimAl = (sen, bolge) => senaryoModul(sen, bolge).tanim;
-export const SURUM = '0.7.1';
+export const SURUM = '0.7.2';
 export const SINIR = { tarayici: 1_200_000, mcp: 5_000_000 };
 export const TOHUM_UST = 2147483646;
 const DUZEYLER = ['yok', 'hafif', 'orta', 'agir'];

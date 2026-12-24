@@ -1,16 +1,19 @@
-# Sentetik Veri Atölyesi · Proje rehberi
+# Sentetik Veri Atölyesi · Proje dokümanı
 
-Bu belge, projeyi anlatabilmen ve sorulara cevap verebilmen için yazıldı. Kod okumadan da takip edilebilir; kod parçaları "nerede ve neden böyle" sorusunu yanıtlamak için var. Ortak altyapı (GitHub, Cloudflare, lisans, güvenlik temeli) için ysfdurak.com deposundaki belgelere bak.
+Bu belge, projeyi anlatabilmen ve sorulara cevap verebilmen için yazıldı. Kod okumadan da takip edilebilir; kod parçaları "nerede ve neden böyle" sorusunu yanıtlamak için var. Kod değişince belge de aynı değişiklikte güncellenir. Ortak altyapı (GitHub, Cloudflare, lisans, güvenlik temeli) için ysfdurak.com deposundaki belgelere bak.
+
+**Nasıl okunur:** 15 dakikan varsa 1, 2 ve 10. Bir saatin varsa 3, 4.1, 4.4 ve 7'yi ekle. 4.3 (senaryo kuralları) derin okuma içindir.
 
 ## 1. Bir bakışta
 
 | | |
 |---|---|
-| Ne | Türkiye'ye uygun, tabloları birbiriyle tutarlı sentetik veri seti üreten tarayıcı aracı + yerel MCP sunucusu; isteğe bağlı kirli sürüm ve cevap anahtarı |
+| Ne | Türkiye'ye ya da altı ülkede çalışan uluslararası bir şirkete göre, tabloları birbiriyle tutarlı sentetik veri seti üreten tarayıcı aracı + yerel MCP sunucusu; isteğe bağlı kirli sürüm ve cevap anahtarı |
 | Kimin için | Power BI / SQL / Python öğrenen ve şirket verisi kullanamayan kişi, eğitim hazırlayan, portföy için veri arayan, ekibine veri temizleme alıştırması yaptırmak isteyen lider |
-| Canlı | sentetik.ysfdurak.com **[depo ve alan adı açılınca]** |
-| Depo | ysfdurak/sentetik-veri-atolyesi **[açılacak]** |
-| Durum | 0.1.0, yayından önce; 1. aşama projesi (sunucu, API, hesap yok) |
+| Canlı | https://sentetik.ysfdurak.com |
+| Depo | github.com/ysfdurak/sentetik-veri-atolyesi · Apache-2.0 |
+| Durum | 0.7.2 (24 Aralık 2026); güncel durum `DURUM.md`'de. Sunucu, API ve hesap yok |
+| Kapsam | 3 senaryo × 2 veri bölgesi (Türkiye, International); 12–13 hata türü; CSV, Excel, JSON ve 6 SQL diyalekti; 4 MCP aracı |
 | Bağlantılar | Sorgu Haritası'nın örnek sorgusu depo senaryosunun tablolarıyla birebir çalışır; Kesit SQL / Kesit Power BI alıştırmaları için veri kaynağı olabilir |
 
 ## 2. Sorun ve kararlar
@@ -26,9 +29,22 @@ Sorun: Öğrenme ve portföy projelerinde ya gerçek şirket verisi kullanılıy
 | Excel yazıcısı bağımlılıksız | Excel dosyası aslında XML dosyalarından oluşan bir zip; küçük bir yazıcı yeter. Büyük kütüphane (SheetJS) hem boyut hem lisans yükü | SheetJS, ExcelJS |
 | Üretim Web Worker'da | 250 bin satır ~1,5 sn; ana iş parçacığında sayfa donardı. İlerleme çubuğu bu sayede çalışır | Ana iş parçacığı |
 | Ölçüm yok | "Veri cihazdan çıkmaz" sözü; kapsam.json'da `soz` altında | Ortak ölçüm |
+| Gerçekçilik dış kaynakla ölçülür (0.7.0) | Hedefi de biz yazınca "hedef tuttu" kanıt sayılmaz; kargo süresi 73 saat çıkıyordu, resmî ortalama 42,2 saat | Yalnız kendi hedefiyle karşılaştırmak |
 | Gerçek kişi yok | Ad + soyad rastgele birleşir, e-posta `.test` alan adında (RFC 2606, hiçbir zaman gerçek olamaz), TC/telefon/kart üretilmez | "Gerçekçi" TC kimlik numarası (geçerli algoritmayla gerçek bir kişiye denk gelebilir) |
 
 ## 3. Mimari ve veri akışı
+
+```mermaid
+flowchart LR
+  T[Tarif<br/>senaryo, boyut, dönem, tohum] --> U[uret.js<br/>tarifi denetler]
+  U --> S[senaryolar<br/>temiz tablolar]
+  S --> D[Doğrulama<br/>hedef ve gerçekleşen]
+  D --> K[kirlet.js<br/>kirli sürüm ve cevap anahtarı]
+  K --> P[paket.js<br/>zip: CSV, Excel, SQL, JSON, sözlük]
+  U -.aynı çekirdek.- M[MCP: Claude]
+```
+
+Ayrıntılı hâli:
 
 ```
 tarif (senaryo, boyut, dönem, tohum, ayarlar, kirlilik)
@@ -46,9 +62,41 @@ disa.js / paket.js ──► CSV · Excel · SQL (6 diyalekt) · JSON · README 
 
 Web'de bu zincir `worker.js` içinde çalışır; arayüz (`app.js`) yalnız özeti (ilk 100 satır, aylık seri, doğrulama) alır. MCP'de `server.mjs` aynı modülleri doğrudan içe aktarır. **Tek çekirdek, iki kapı.**
 
+### Veri modeli
+
+Aracın kendi veritabanı yoktur. Ürettiği şey bir veri modelidir; Türkiye bölgesinde tablolar şöyle bağlanır:
+
+```mermaid
+erDiagram
+  musteri ||--o{ siparis : verir
+  siparis ||--|{ siparis_satiri : içerir
+  kategori ||--o{ urun : gruplar
+  urun ||--o{ siparis_satiri : satılır
+  siparis ||--o{ odeme : ödenir
+  siparis ||--o{ gonderi : taşınır
+  siparis_satiri ||--o{ iade : "iade edilir"
+```
+
+| Senaryo | Türkiye | International | International'da eklenen |
+|---|---|---|---|
+| E-ticaret | 8 tablo | 10 tablo | ülke ve aylık döviz kuru |
+| Depo | 6 tablo | 8 tablo | ülke ve vardiya tanımı |
+| İK | 7 tablo | 10 tablo | ülke, izin kuralı ve kur |
+
+**Neden ayrı tablolar?** Tek büyük tabloda müşterinin ili her siparişte tekrar yazılırdı; biri düzeltilince ötekiler eski kalırdı. Öğrenen kişinin asıl alıştırması da bu tabloları doğru sütundan bağlamaktır.
+
 ## 4. İçeride gerçekte ne oluyor
 
 ### 4.1 Tohumlu rastgelelik (`rng.js`)
+
+**Neden var:** Eğitimde herkes aynı cevabı bulmalı, hata yeniden üretilebilmeli. **Kavram:** Tohum, rastgele sayı listesinin başlangıç sayfasıdır; aynı sayfadan başlayan herkes aynı sayıları okur.
+
+```js
+alt(ad) { return new Rng(hash32(String(this.s) + ':' + ad)); }
+chance(p) { return this.next() < p; }
+```
+
+Birinci satır her tabloya kendi listesini açar: tohum ve tablo adından yeni bir başlangıç üretir. İkincisi "bu olay oldu mu?" diye sorar. **Yanlış yol** `Math.random()` kullanmaktı: iki kişi aynı ayarla farklı veri alırdı. Tek liste kullanmak da yanlıştı: iade oranını değiştirince müşteri adları bile değişirdi.
 `mulberry32` 32 bitlik bir sayıdan her çağrıda yeni bir sayı üreten küçük bir fonksiyondur. `rng.alt('siparis')`, ana tohum ile tablo adını FNV-1a karma fonksiyonuyla birleştirip **ayrı bir akış** açar. Sonuç: iade ayarı yalnız iade akışını etkiler. Testte bu doğrulanır: iade %7 ve %20 iken `musteri` ve `urun` tabloları birebir aynı.
 
 Dağılımlar ve neden:
@@ -110,7 +158,7 @@ Sunucu yok. `wrangler.jsonc` ile `web/` klasörü Cloudflare Workers statik varl
 
 ## 7. Testler
 
-`cd mcp && npm test` → 65 test, ~60 sn. Arayüz: `python3 tests/arayuz_test.py` (Playwright, Chromium; CI'da ayrı iş).
+`cd mcp && npm test` → 84 test (24 Aralık 2026 sayımı, 13 dosya). Dolu bir makinede birkaç dakika sürebilir ve hız testi (10 sn sınırı) kırmızı çıkabilir; CI'da tekrar bak. Arayüz: `python3 tests/arayuz_test.py` (Playwright, Chromium; CI'da ayrı iş).
 
 | Test | Ne kanıtlar |
 |---|---|
@@ -144,6 +192,36 @@ Elle (bu oturumda): PostgreSQL 16'da betik yüklendi ve Sorgu Haritası örnek s
 | Canlıda `curl -I` | `content-security-policy` ve `strict-transport-security` başlıkları |
 
 **Burada bir test daha yapalım:** Gerçek Microsoft Excel'de (Windows) `.xlsx` ve CSV açılışı denenmedi; LibreOffice ile denendi. Windows'ta bir kez aç ve tarih sütunlarının tarih olarak geldiğini gör.
+
+### Ölçülmüş sayılar
+
+| Ne | Sonuç | Kaynak |
+|---|---|---|
+| Bütünlük | 3 senaryo × 50 tohum, 150 üretimde ihlal yok | `tests/core.test.mjs` |
+| En büyük İK verisi (33.000 kişi) | 85 sn → yaklaşık 8 sn | 0.7.1 |
+| Ortalama teslim süresi | 73 saat → 46 saat; resmî ortalama 42,2 | bölüm 13, 0.7.0 |
+| Varsayılan e-ticaret seti | 26.538 satır, 1.325 hata; açılışta 1,6 sn (dolu makinede) | yerel deneme, 24 Aralık 2026 |
+
+### Şunu değiştirmek istersem
+
+| İstek | Dokunulacak yer (sırayla) |
+|---|---|
+| Yeni kargo firması, ad, kategori | `sozluk.js`; aynı tohumla veri değişir, sürüm notuna yaz |
+| Yeni sütun | `senaryolar/<senaryo>.js` → `aciklama.js` (iki dilde) → README tablo satırı → `npm test` |
+| Yeni hata türü | `kirlet.js` → `i18n.js` tür adı → `iddia.test.mjs` sayısı |
+| Bayram ya da asgari ücret yılı | `takvim.js`; `sozluk.js` → `ASGARI_BRUT` |
+| Yeni senaryo | `senaryolar/` altında `tanim`, `uret`, `kontroller`; sonra `uret.js` → `SENARYOLAR` |
+| Yeni sürüm | `uret.js` → `SURUM`, `mcp/` package dosyaları, `server.mjs`, `DURUM.md`, `RELEASE_NOTES.md` |
+
+### Sorun giderme
+
+| Belirti | Olası neden | Ne yap |
+|---|---|---|
+| İndirme düğmesi kapalı, sonuç "eski" | Ayar değişti, veri yeniden üretilmedi | "Veriyi üret" |
+| Excel seçeneği kapalı | Bir tablo 1.048.576 satırı geçiyor | CSV ya da SQL seç |
+| "Dönem" hatası | 2020–2030 dışı ya da senaryo için çok kısa | İletide yazan en kısa dönemi kullan |
+| Aynı tohum farklı veri verdi | Arada sürüm değişti | Sürüm notlarına bak; tarif dosyasını sürümle birlikte sakla |
+| MCP dosya yazmıyor | Klasör izni verilmedi | [MCP.md](MCP.md), izinli klasör |
 
 ## 8. Kullanıcı gözüyle
 
@@ -193,6 +271,12 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 
 **Neden sunucu yok?** Kalıcı veri, giriş, paylaşım yok; üretim tarayıcıda 1-2 sn. Sunucu hem maliyet hem "veri nereye gidiyor" sorusu getirirdi. Büyük üretim ihtiyacı MCP ile kullanıcının kendi bilgisayarında karşılanıyor.
 
+**"Kodu yapay zekâ yazdıysa sen ne yaptın?"** Kararları verdim: Türkçe ve İngilizce sürümün ayrı veri üretmesi, Türkiye verisinin aynı kalması bunlardan biri ve kaydı var. Üretilen veriye "bu depoda böyle olur mu?" diye bakmak da kodun yapamadığı kısım.
+
+**"Zayıf yanı ne?"** Kendi tablo yapını tanımlayamıyorsun; üç hazır senaryo var. Tutarlılık kuralları senaryoya özgü olduğu için bunu bilerek açmadık.
+
+**"Bugün baştan yapsan?"** Dış ölçülerle karşılaştırmayı ilk sürüme koyardım. Kargo süresi ve ücretler 0.7.0'a kadar gerçekten uzaktı, çünkü yalnız kendi hedefimize bakıyorduk.
+
 ## 11. Kendini test et
 
 <details><summary>1. Tarayıcıda 250 bin satır üretilirken sayfa neden donmaz?</summary>Üretim Web Worker'da çalışır; ana iş parçacığı yalnız ilerleme mesajlarını ve özeti alır.</details>
@@ -212,7 +296,27 @@ Ders: bu bulguların hiçbirini otomatik test bulmadı; testler "veri tutarlı m
 4. Zip indir, SQL'i aç: tablo + veri + yabancı anahtar.
 5. MCP: Claude'a "depo verisi üret" de, klasörde aynı yapı.
 
+**Bozarak öğren (yerel kopyada):** `rng.js` içindeki `alt(ad)` satırını `return this;` yap, `npm test` çalıştır. "tekrar üretilebilirlik" testi kızarır: artık bir tablonun ayarı ötekileri kaydırıyor. Geri al.
+
+### Kavram sözlüğü
+
+| Terim | Sade anlamı |
+|---|---|
+| Sentetik veri | Kurala göre üretilmiş, gerçek kişiye ait olmayan veri |
+| Tohum | Rastgele üretimin başlangıç numarası; aynısı aynı veriyi verir |
+| Birincil anahtar | Satırın sicil numarası |
+| Yabancı anahtar | Başka tablodaki satırı gösteren numara; karşılığı yoksa "yetim" kayıttır |
+| Cevap anahtarı | Kirli dosyada hangi hücrenin bozulduğunu yazan liste |
+| Lognormal, Zipf | Çoğu küçük, azı çok büyük olan dağılımlar; sepet tutarı ve ürün satışı böyledir |
+| Tarif | Ayarların dosyası; aynı veriyi yeniden üretmeye yeter |
+| Diyalekt | SQL'in SQL Server, Oracle gibi farklı yazımları |
+
 ## 13. Değişiklik günlüğü
+
+- **2026-12-24 · 0.7.2:** Giriş metni ve README üç senaryodaki uluslararası veriyi anlatıyor; kapsam cümlesi testle koda bağlandı. Belge `PROJE_REHBERI.md` adından `PROJE.md`'ye geçti; veri modeli, ölçülen sayılar, değişiklik haritası, sorun giderme ve sözlük eklendi.
+- **2026-12-23 · 0.7.1:** En büyük İK verisi 85 sn yerine yaklaşık 8 sn; ekipler yaklaşık 15 kişi.
+- **2026-12-22 · 0.7.0:** Kargo süresi ve İK ücretleri resmî ölçülere çekildi (aşağıda).
+- **2026-12-19 · 0.6.0:** Dönem 2030'a uzadı (2028–2030 bayram tarihleri); bilinmeyen ayar uyarı olarak söylenir.
 
 - **22 Aralık 2026 · ortak çatı:** Ortak arayüz parçası bağlandı: odaktaki sayı alanı fare tekerleğiyle değişmez.
 

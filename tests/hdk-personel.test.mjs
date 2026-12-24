@@ -66,19 +66,14 @@ test('kontrol hatalı veriyi yakalar (0.5.0 hatasının iki biçimi)', () => {
   assert.equal(k[YENI_KONTROL[1]], 1, 'bir satırda kapalı depoya kapanıştan sonra giriş');
 });
 
-// 0.5.0 koduyla alınan anlık görüntü: personel tablosunun ise_giris ve isten_cikis sütunları (temiz ve kirli) ve 0.5.1'de
-// eklenen kontrol satırları dışarıda bırakılınca veri aynı kalmalı. Böylece düzeltme başka hiçbir tabloya, sütuna ya da
-// rastgele sayı akışına dokunmamış olur.
-const ESKI_KONTROL = new Set(['Görev bitişi başlangıçtan önce', 'Görev, personelin işe girişinden önce ya da çıkışından sonra', 'Görev, personelin kendi deposu ve vardiyası dışında', 'Hata kaydı görevden önce', 'Bir siparişin satırları birden çok toplayıcıda ya da depoda', 'Görev günü personel_vardiya kaydı yok']);
-const HARIC_050 = { '8000|1|tr': 'e799396faea5e9de', '8000|1|en': 'e799396faea5e9de', '8000|2026|tr': '6b15dcfa0978f776', '8000|2026|en': '6b15dcfa0978f776', 'kucuk|2026|tr': 'ebf1dcacf36a6228', 'buyuk|2026|tr': '94b8d15ecca6a5c4' };
-test('düzeltme yalnız personel.ise_giris / isten_cikis sütunlarını değiştirir (öbür her şey 0.5.0 ile bayt bayt aynı)', () => {
-  for (const [k, beklenen] of Object.entries(HARIC_050)) {
-    const [b, t, dil] = k.split('|');
-    const r = uret({ senaryo: 'depo', boyut: /^\d+$/.test(b) ? +b : b, tohum: +t, kirlilik: { duzey: 'orta' }, dil });
-    const kes = (x, rows) => x.ad === 'personel' ? rows.map(s => s.slice(0, 7)) : rows; // 7 = ise_giris'ten önceki sütunlar
-    assert.equal(sut(tab(r, 'personel'), 'ise_giris'), 7);
-    const p = [JSON.stringify(r.tablolar.map(x => [x.ad, x.sutunlar.map(c => c.ad), kes(x, x.satirlar)])), JSON.stringify(r.kirli.tablolar.map(x => kes(x, x.satirlar))),
-      JSON.stringify(r.kirli.anahtar), JSON.stringify(r.kirli.ozet), JSON.stringify(r.hedefler), JSON.stringify(r.kontrol.filter(x => ESKI_KONTROL.has(x.ad.tr)).map(x => [x.ad, x.ihlal]))];
-    assert.equal(createHash('sha256').update(p.join('\u0000')).digest('hex').slice(0, 16), beklenen, k);
+// Depo görev üretimi 0.8.0'da bilinçli değişti (mola, ürün kodu, koridor sırası). Görev üretiminden bağımsız tablolar (depo,
+// personel, verim_hedefi) aynı tohumla 0.7.2 ile aynı kalmalı: değişiklik kadroya ve onun rastgele sayı akışına dokunmaz.
+// Değerler 0.7.2 koduyla alındı. (0.8.0'a kadar burada 0.5.0 koduyla alınmış, görevleri de kapsayan bir anlık görüntü vardı.)
+const kadroOzeti = r => createHash('sha256').update(JSON.stringify(['depo', 'personel', 'verim_hedefi'].map(ad => tab(r, ad).satirlar))).digest('hex').slice(0, 16);
+const KADRO_072 = { '8000|1': '87d34b173d51fec2', '8000|2026': 'ccac288543a9cd1d', 'kucuk|2026': 'e4e162ae5ad3a849', 'buyuk|2026': 'd1179b17a0b57557' };
+test('mola ve rota değişikliği kadroyu değiştirmez (depo, personel, verim_hedefi 0.7.2 ile aynı)', () => {
+  for (const [k, beklenen] of Object.entries(KADRO_072)) {
+    const [b, t] = k.split('|');
+    assert.equal(kadroOzeti(uret({ senaryo: 'depo', boyut: /^\d+$/.test(b) ? +b : b, tohum: +t, kirlilik: { duzey: 'yok' } })), beklenen, k);
   }
 });

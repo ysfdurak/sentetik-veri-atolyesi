@@ -22,7 +22,7 @@
 ---
 
 
-Türkiye'ye uygun, tabloları birbiriyle tutarlı sentetik veri setleri üretir: **e-ticaret**, **depo operasyonu** ya da **İK**. İstenirse yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen **cevap anahtarı** da gelir. Her şey tarayıcıda üretilir; aynı tohum her zaman aynı veriyi verir.
+Türkiye'ye uygun ya da altı ülkede çalışan uluslararası bir şirkete göre, tabloları birbiriyle tutarlı sentetik veri setleri üretir: **e-ticaret**, **depo operasyonu** ya da **İK**. İki veri bölgesi de üç senaryoda vardır. İstenirse yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen **cevap anahtarı** da gelir. Her şey tarayıcıda üretilir; aynı tohum her zaman aynı veriyi verir.
 
 **Canlı:** https://sentetik.ysfdurak.com · [English](#english)
 
@@ -74,14 +74,14 @@ web/                 statik site (Cloudflare Workers ile yayınlanır)
   js/worker.js       üretim Web Worker'da (sayfa donmaz)
 mcp/server.mjs       aynı çekirdek üzerinde yerel MCP sunucusu
 tests/               çekirdek ve MCP testleri
-docs/                MCP kurulumu, proje rehberi
+docs/                MCP kurulumu, proje dokümanı (PROJE.md)
 ```
 
 ## Geliştirme
 
 ```bash
 cd mcp && npm install
-npm test             # 65 test: 150 üretimde bütünlük, Türkiye bölgesinin değişmediği, International para dönüşümü, depo tatili ve doluluğu, ülke izin kuralları, SQL'in SQLite'ta çalışması, tarif doğrulaması, çeviri kataloğu, MCP
+npm test             # 150 üretimde bütünlük, Türkiye bölgesinin değişmediği, International para dönüşümü, depo tatili ve doluluğu, ülke izin kuralları, SQL'in SQLite'ta çalışması, tarif doğrulaması, çeviri kataloğu, MCP
 python3 ../tests/arayuz_test.py   # arayüz (Playwright, Chromium): eski sonuç uyarısı, doğrulama iletileri, cevap anahtarı, İngilizce
 npm run web          # http://localhost:8080
 ```
@@ -112,7 +112,7 @@ Kullanıyorsanız iki dakikalık [kullanım notu](https://github.com/ysfdurak/se
 
 ## English
 
-Synthetic Data Workshop generates relationally consistent, Turkey-specific synthetic datasets for **e-commerce**, **warehouse operations** or **HR**. Optionally it adds a deliberately dirtied copy and an **answer key** that lists every injected error by row and column. Everything is generated in your browser; the same seed always gives the same data.
+Synthetic Data Workshop generates relationally consistent synthetic datasets for **e-commerce**, **warehouse operations** or **HR**, either **International** (a fictional company in six countries, local currencies and USD) or specific to Türkiye. Optionally it adds a deliberately dirtied copy and an **answer key** that lists every injected error by row and column. Everything is generated in your browser; the same seed always gives the same data.
 
 **Live:** https://sentetik.ysfdurak.com/?lang=en
 

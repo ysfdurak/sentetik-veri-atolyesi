@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.7.2 · 24 Aralık 2026 (metin)
+
+- **Giriş metni güncel.** Uluslararası veri 0.5.0'dan beri üç senaryoda da var; giriş cümlesi hâlâ yalnız e-ticarette olduğunu söylüyordu. README'nin İngilizce bölümü de "Turkey-specific" diye başlıyordu.
+- Üretilen veri değişmez.
+- **English.** The introduction now says that all three scenarios come in a Türkiye and an International version. Generated data is unchanged.
+
 ## 0.7.1 · 23 Aralık 2026 (büyük İK verisi)
 
 - **Büyük İK verisi hızlandı.** 33.000 kişilik (en büyük) İK verisi 85 saniye sürüyordu, şimdi yaklaşık 8 saniye.

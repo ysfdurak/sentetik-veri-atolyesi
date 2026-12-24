@@ -2,7 +2,7 @@
 const D = {
   tr: {
     brand: 'Sentetik Veri Atölyesi',
-    lead: 'Türkiye\'ye uygun (e-ticarette istersen altı ülkede satış yapan uluslararası bir şirket için), tabloları birbiriyle tutarlı sentetik veri setleri üret: e-ticaret, depo operasyonu ya da İK. İstersen yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen cevap anahtarı da gelir. Her şey tarayıcında üretilir; aynı tohum her zaman aynı veriyi verir.',
+    lead: 'Tabloları birbiriyle tutarlı sentetik veri setleri üret: e-ticaret, depo operasyonu ya da İK. Veri Türkiye\'ye göre ya da altı ülkede çalışan uluslararası bir şirkete göre olur. İstersen yanına bilerek kirletilmiş bir sürüm ve hangi hücrede hangi hatanın olduğunu söyleyen cevap anahtarı da gelir. Her şey tarayıcında üretilir; aynı tohum her zaman aynı veriyi verir.',
     'ay.senaryo': 'Senaryo', 'ay.boyut': 'Boyut', 'ay.donem': 'Dönem', 'ay.bas': 'Başlangıç', 'ay.bit': 'Bitiş', 'ay.tohum': 'Tohum', 'ay.yeniTohum': 'Yeni tohum', 'ay.mevsim': 'Mevsimsellik',
     'ay.kirlilik': 'Kirli sürüm', 'ay.turler': 'Hata türleri', 'ay.dil': 'Sütun adları', 'ay.bicim': 'Biçimler', 'ay.diyalekt': 'SQL diyalekti', 'ay.ozel': 'Senaryo ayarları', 'ay.ozelSayi': 'Özel',
     'boyut.kucuk': 'Küçük', 'boyut.orta': 'Orta', 'boyut.buyuk': 'Büyük', 'boyut.ozel': 'Özel',
@@ -70,7 +70,7 @@ const D = {
   },
   en: {
     brand: 'Synthetic Data Workshop',
-    lead: 'Generate synthetic datasets whose tables are consistent with each other, for Türkiye or (e-commerce) for an international company selling in six countries: e-commerce, warehouse operations or HR. Optionally add a deliberately dirty copy and an answer key that tells which error sits in which cell. Everything is generated in your browser; the same seed always gives the same data.',
+    lead: 'Generate synthetic datasets whose tables are consistent with each other: e-commerce, warehouse operations or HR. The data fits Türkiye or an international company working in six countries. Optionally add a deliberately dirty copy and an answer key that tells which error sits in which cell. Everything is generated in your browser; the same seed always gives the same data.',
     'ay.senaryo': 'Scenario', 'ay.boyut': 'Size', 'ay.donem': 'Period', 'ay.bas': 'Start', 'ay.bit': 'End', 'ay.tohum': 'Seed', 'ay.yeniTohum': 'New seed', 'ay.mevsim': 'Seasonality',
     'ay.kirlilik': 'Dirty copy', 'ay.turler': 'Error types', 'ay.dil': 'Column names', 'ay.bicim': 'Formats', 'ay.diyalekt': 'SQL dialect', 'ay.ozel': 'Scenario settings', 'ay.ozelSayi': 'Custom',
     'boyut.kucuk': 'Small', 'boyut.orta': 'Medium', 'boyut.buyuk': 'Large', 'boyut.ozel': 'Custom',

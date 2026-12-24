@@ -1,5 +1,16 @@
 # Sürüm notları
 
+## 0.8.0 · 24 Aralık 2026 (depo verisi sahaya yaklaştı)
+
+**Aynı tohum bu sürümde depo senaryosunda farklı görev satırları verir** (iki bölgede de). Kadro (`depo`, `personel`, `verim_hedefi`), e-ticaret verisi ve 2027'den önce başlayan İK verisi değişmez.
+
+- **Mola görünüyor.** Her toplayıcı vardiyada bir kez 30 dakika yemek, iki kez 10-15 dakika çay molası yapar. Toplayıcılar üç gruba bölünüp yarımşar saat arayla yemeğe çıkar; saatlik grafikte öğle düşüşü görülür.
+- **Ürün kodu geldi.** `toplama_gorevi` tablosunun son sütunu `urun_kodu` (`pick_task.sku`). Her depoda 1.200 ürün var, ürün hep aynı raftadır, en çok satan %20 satırların yaklaşık dörtte üçünü alır. ABC, raf yerleşimi ve yürüme alıştırması yapılabilir.
+- **Rota gerçekçi.** Bir siparişin satırları koridor sırasında toplanır, sipariş içinde geri dönülmez. Doğrulama ekranına iki kontrol eklendi.
+- **Düzeltme:** sabah vardiyasında bazı toplayıcılar 16.00'dan sonra da toplama yapıyordu; artık vardiya bitince görev başlamıyor.
+- **2027 asgari ücreti** (brüt 42.966 TL, ÇSGB cetveli) eklendi: 2027'de başlayan İK verisinin varsayılan ücreti buna göre bulunur.
+- **English.** The same seed gives different pick lines in the warehouse scenario (both regions). Pickers now take a 30-minute meal break and two tea breaks in staggered groups; `pick_task` has a new last column `sku` with a fixed bin per warehouse and a few fast movers; the lines of an order are picked in aisle order. No task starts after the shift ends. The 2027 Turkish minimum wage is included. Staff, e-commerce data and HR data starting before 2027 are unchanged.
+
 ## 0.7.2 · 24 Aralık 2026 (metin)
 
 - **Giriş metni güncel.** Uluslararası veri 0.5.0'dan beri üç senaryoda da var; giriş cümlesi hâlâ yalnız e-ticarette olduğunu söylüyordu. README'nin İngilizce bölümü de "Turkey-specific" diye başlıyordu.

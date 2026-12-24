@@ -8,12 +8,15 @@ import { IK, aciklamaEkle } from './aciklama.js';
 import { s, tablo, kisi, yoneticiler } from '../ortak.js';
 import { ASGARI_BRUT } from '../sozluk.js';
 
+/** Tablodaki son yıl: daha sonraki dönemler bu yılın ücretini kullanır. Yıl eklemek için yalnız ASGARI_BRUT'a yazmak yeter. */
+const SON_ASGARI = Math.max(...Object.keys(ASGARI_BRUT).map(Number));
+
 /**
  * Taban ücretin varsayılanı dönemin başladığı yıla bağlıdır: en alt pozisyonun bandı o yılın brüt asgari ücretinin yaklaşık %16 üstünde başlar.
  * Eskiden her dönemde 30.000 TL'ydi; 2023'te en düşük ücretli bile TÜİK'in ortalama brüt ücretinden (23.789 TL, Kasım 2023) fazla kazanıyordu.
  */
 export function varsayilanTaban(bas, zam = 35) {
-  const y = Math.min(2026, Math.max(2020, +String(bas).slice(0, 4) || 2023)), ocak = /-01-01$/.test(bas) ? 1 + zam / 100 : 1;
+  const y = Math.min(SON_ASGARI, Math.max(2020, +String(bas).slice(0, 4) || 2023)), ocak = /-01-01$/.test(bas) ? 1 + zam / 100 : 1;
   return Math.max(5000, Math.round(ASGARI_BRUT[y] * 1.16 / (0.85 * 0.85 * ocak) / 500) * 500);
 }
 

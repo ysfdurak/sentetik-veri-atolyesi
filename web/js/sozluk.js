@@ -35,7 +35,7 @@ export const ILLER = [
 // (iki yıl önce 46). 0.7.0'a kadar bölge aralıkları tahminle yazılmıştı ve ortalama 73 saat çıkıyordu (gerçek veriyle sınama, 22 Aralık 2026).
 export const KARGO_GUN = { 'Marmara': [1, 1], 'Ege': [1, 2], 'İç Anadolu': [1, 2], 'Karadeniz': [1, 3], 'Akdeniz': [1, 3], 'Doğu Anadolu': [2, 3], 'Güneydoğu Anadolu': [2, 3] };
 // Aylık brüt asgari ücret, yıl sonunda geçerli olan (TL; Asgari Ücret Tespit Komisyonu kararları). Taban ücretin varsayılanı buna göre bulunur.
-export const ASGARI_BRUT = { 2020: 2943, 2021: 3577.5, 2022: 6471, 2023: 13414.5, 2024: 20002.5, 2025: 26005.5, 2026: 33030 };
+export const ASGARI_BRUT = { 2020: 2943, 2021: 3577.5, 2022: 6471, 2023: 13414.5, 2024: 20002.5, 2025: 26005.5, 2026: 33030, 2027: 42966 };
 
 export const KADIN = [
   ['Fatma', 30], ['Ayşe', 25], ['Emine', 20], ['Hatice', 18], ['Zeynep', 18], ['Elif', 16], ['Meryem', 10], ['Zehra', 9], ['Şerife', 8], ['Merve', 10],

@@ -15,6 +15,10 @@ import { TUM_TURLER, TURLER, TURLER_INTL } from '../web/js/kirlet.js';
 import { DIYALEKTLER } from '../web/js/disa.js';
 import { turAdi } from '../web/js/i18n.js';
 
+// Katı girdi: tanınmayan alan sessizce atılmaz, geçerli alanlarla birlikte söylenir. Yanlış yazılan ayar yok sayılınca
+// araç başka bir işi yapıp başarılı görünüyordu (MCP turu, 24 Aralık 2026; ilk kez Teşvik'te görüldü, TSV-01).
+const kati = (sekil) => z.strictObject(sekil, { error: (i) => (i.code === 'unrecognized_keys' ? `Tanınmayan alan / unknown field: ${i.keys.join(', ')}. Geçerli alanlar / valid fields: ${Object.keys(sekil).join(', ') || '-'}` : undefined) });
+
 const ROOTS = (process.argv.slice(2).filter(a => !a.startsWith('--')).length ? process.argv.slice(2).filter(a => !a.startsWith('--')) : []).map(r => path.resolve(r));
 const KLASORSUZ = 'Dosya erişimi kapalı: sunucu izinli klasör verilmeden başlatıldı. MCP ayarında komutun sonuna klasörü ekleyin (node mcp/server.mjs <klasör>). / File access is off: start the server with an allowed folder.';
 if (!ROOTS.length) console.error(KLASORSUZ);
@@ -89,7 +93,7 @@ const server = new McpServer({ name: 'sentetik-veri-atolyesi', version: '0.7.1' 
 server.registerTool('senaryolari_listele', {
   title: 'List scenarios',
   description: 'Lists what can be generated: the three scenarios (eticaret, depo, ik) with their tables, size options, default period and scenario settings (id, default, allowed range), plus the error types of the dirty version and the SQL dialects. Read only, no input needed. Call it first to find valid values for senaryo, ayar and hata_turleri before veri_onizle or veri_uret.',
-  inputSchema: z.object({ dil: z.enum(['tr', 'en']).optional().describe('Language of the returned labels and descriptions: tr Turkish (default) or en English') }),
+  inputSchema: kati({ dil: z.enum(['tr', 'en']).optional().describe('Language of the returned labels and descriptions: tr Turkish (default) or en English') }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const o = [];
@@ -107,7 +111,7 @@ server.registerTool('senaryolari_listele', {
 server.registerTool('veri_onizle', {
   title: 'Preview data',
   description: 'Generates the data from the recipe in memory and writes no file: row counts per table, target vs actual check, integrity checks (keys, dates, totals), dirt summary and the first rows of the requested table. Read only; the same recipe and seed give the same data. Use it to check a recipe with the user before veri_uret writes the files.',
-  inputSchema: z.object({ ...TARIF, tablo: z.string().optional().describe('Table whose first rows are shown'), satir: z.number().int().min(1).max(50).optional().describe('How many rows (default 10)'), kirli_goster: z.boolean().optional().describe('Show rows of the dirty version') }),
+  inputSchema: kati({ ...TARIF, tablo: z.string().optional().describe('Table whose first rows are shown'), satir: z.number().int().min(1).max(50).optional().describe('How many rows (default 10)'), kirli_goster: z.boolean().optional().describe('Show rows of the dirty version') }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const r = uretGuvenli(a);
@@ -122,7 +126,7 @@ server.registerTool('veri_onizle', {
 server.registerTool('veri_uret', {
   title: 'Generate and save data',
   description: 'Writes the dataset to disk. Generates the data and writes it to a NEW folder under the allowed folder: README.md (data dictionary), tarif.json, and under temiz/ and (if dirt is on) kirli/ CSV, Excel, SQL (chosen dialects), JSON and hata_anahtari.csv; when dil is "en" the names are English too: recipe.json, clean/, dirty/, error_key.csv, *_raw.sql. Never overwrites an existing folder. Check the recipe with veri_onizle first.',
-  inputSchema: z.object({ ...TARIF, hedef: z.string().describe('Path of the new folder to create'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('csv, xlsx, sql by default'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL dialects; tsql by default') }),
+  inputSchema: kati({ ...TARIF, hedef: z.string().describe('Path of the new folder to create'), bicimler: z.array(z.enum(['csv', 'xlsx', 'sql', 'json'])).optional().describe('csv, xlsx, sql by default'), diyalektler: z.array(z.enum(DIYALEKTLER)).optional().describe('SQL dialects; tsql by default') }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 }, async a => {
   const lang = a.dil || 'tr'; const hedef = await yeniKlasor(a.hedef); const r = uretGuvenli(a);
@@ -141,7 +145,7 @@ server.registerTool('veri_uret', {
 server.registerTool('veri_sozlugu', {
   title: 'Data dictionary',
   description: 'Returns the data dictionary of a recipe as Markdown: tables, columns with types and meaning, keys and relations, realism rules and checks. Generated in memory; writes no file. Use it to explain the dataset; veri_uret also writes the same dictionary as README.md.',
-  inputSchema: z.object({ ...TARIF }),
+  inputSchema: kati({ ...TARIF }),
   annotations: { readOnlyHint: true, openWorldHint: false }
 }, async a => { const r = uretGuvenli(a); return text(sozlukMd(r, { bic: null, diy: [], dil: r.tarif.dil })); });
 

@@ -36,3 +36,4 @@ jobs:
           # Sunucu açılana kadar beklenir (sabit 2 sn beklemede sunucu geç açılınca bütün bölümler "bağlantı reddedildi" verdi)
           for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8084/ && break; sleep 1; done
           python tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8084/ --ayar tests/ekran/ekran.json
+          python tests/ekran/zaman_matrisi.py --adres http://127.0.0.1:8084/ --ayar tests/ekran/ekran.json   # zaman matrisi: 38 an (ay/yıl sonu, gece yarısı, vardiya, boş dönem), aynı sunucu

@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.13' }
-      - run: pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
+      - run: pip install playwright==1.63.0 && python -m playwright install chromium
       - run: python tests/arayuz_test.py
       - name: Ortak ekran testi (telefon ve bilgisayar düzeni, TR/EN)
         run: |

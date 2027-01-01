@@ -30,11 +30,14 @@ async function yeniKlasor(p) {
   try { await fs.access(abs); throw new Error(`Hedef zaten var, üzerine yazılmaz / target exists: ${abs}`); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   return abs;
 }
+// Klasörü sunucu kendisi açar: aynı hedefe aynı anda gelen iki çağrıdan yalnız biri açabilir, öteki "zaten var" alır
+// (denetimle yazma arasında üretim sürüyordu, 20 çağrının 20'si "Kaydedildi" diyordu).
+async function klasorAc(abs) { try { await fs.mkdir(abs); } catch (e) { throw e.code === 'EEXIST' ? new Error(`Hedef zaten var, üzerine yazılmaz / target exists: ${abs}`) : e; } }
 const text = s => ({ content: [{ type: 'text', text: s }] });
 const TARIF = {
   senaryo: z.enum(['eticaret', 'depo', 'ik']).describe('eticaret (e-commerce), depo (warehouse operations) or ik (human resources)'),
   bolge: z.enum(['tr', 'intl']).optional().describe('Data region / veri bölgesi: tr Türkiye (default), intl International (fictional company in six countries, local currency + USD, English values; eticaret, depo and ik)'),
-  boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk (small/medium/large) or the row count of the main table (orders, pick lines, headcount at period start)'),
+  boyut: z.union([z.enum(['kucuk', 'orta', 'buyuk']), z.number().int().min(10)]).optional().describe('kucuk/orta/buyuk (small/medium/large) or the row count of the main table (orders, pick lines, headcount at period start); for depo at least 3 rows per day of the period'),
   bas: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Period start YYYY-MM-DD (2020-2030)'),
   bit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Period end YYYY-MM-DD'),
   tohum: z.number().int().min(0).optional().describe('The same seed gives the same data; 2026 by default'),
@@ -51,6 +54,7 @@ function sorunYaz(p) {
   if (p.kod === 'ayar') return `ayar.${p.ayar}: ${p.min}–${p.max}`;
   if (p.kod === 'boyutMax') return `boyut ≤ ${p.max}`;
   if (p.kod === 'boyutMin') return 'boyut ≥ 10';
+  if (p.kod === 'boyutMinDonem') return `boyut ≥ ${p.min} (${p.gun} günlük dönem / ${p.gun}-day period)`;
   if (p.kod === 'bolgeSenaryo') return `bolge intl bu senaryoda yok / no intl region for this scenario (${p.senaryo})`;
   if (p.kod === 'donemKisa') return `dönem çok kısa / period too short: ${p.enKisa.ay ? p.enKisa.ay + ' ay / month(s)' : p.enKisa.gun + ' gün / days'} en az / at least; bit ≥ ${p.enAz}`;
   return p.alan ? `${p.kod} (${p.alan})` : p.kod;
@@ -117,7 +121,9 @@ server.registerTool('veri_onizle', {
   const lang = a.dil || 'tr'; const r = uretGuvenli(a);
   let o = ozetMetin(r, lang);
   const tl = a.kirli_goster && r.kirli ? r.kirli.tablolar : r.tablolar;
-  const t = tl.find(x => x.ad === a.tablo || x.en === a.tablo) || tl.find(x => x.ad === SENARYOLAR[r.tarif.senaryo].tanim.ana.tablo);
+  const secili = a.tablo && tl.find(x => x.ad === a.tablo || x.en === a.tablo);
+  if (a.tablo && !secili) throw new Error(`Tablo bulunamadı / table not found: ${a.tablo}. Geçerli adlar / valid names: ${tl.map(x => lang === 'en' ? x.en : x.ad).join(', ')}`);
+  const t = secili || tl.find(x => x.ad === SENARYOLAR[r.tarif.senaryo].tanim.ana.tablo);
   const n = a.satir || 10;
   o += `\n\n### ${lang === 'en' ? t.en : t.ad} (${lang === 'en' ? 'first' : 'ilk'} ${n})\n\n| ${t.sutunlar.map(c => lang === 'en' ? c.en || c.ad : c.ad).join(' | ')} |\n|${t.sutunlar.map(() => '---').join('|')}|\n` + t.satirlar.slice(0, n).map(row => `| ${row.map(v => v == null ? 'NULL' : String(v).replace(/\|/g, '\\|')).join(' | ')} |`).join('\n');
   return text(o);
@@ -132,6 +138,7 @@ server.registerTool('veri_uret', {
   const lang = a.dil || 'tr'; const hedef = await yeniKlasor(a.hedef); const r = uretGuvenli(a);
   const fl = await dosyalar(r, { bicimler: a.bicimler, diyalektler: a.diyalektler }, JSZip);
   const kok = fl[0].yol.split('/')[0];
+  await klasorAc(hedef);
   let bayt = 0;
   for (const f of fl) {
     const p = path.join(hedef, f.yol.slice(kok.length + 1));

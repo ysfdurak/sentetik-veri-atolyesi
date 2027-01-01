@@ -256,6 +256,15 @@ test('S29-S35/S56/S57: tarif doğrulaması geçersiz değeri bildirir, sessizce 
   assert.deepEqual(kod({ senaryo: 'eticaret', boyut: 'kucuk', bas: '2025-01-01', bit: '2026-10-31', tohum: 2026, mevsim: 1, ayar: { iade: '7', iptal: 3 }, kirlilik: { duzey: 'hafif', turler: ['eksik'] } }), []);
   assert.deepEqual(kod({ senaryo: 'uzay' }), ['senaryo']);
   for (const v of [5, 0, -100, '', '1.5', 'abc']) assert.deepEqual(kod({ senaryo: 'eticaret', boyut: v }), ['boyutMin'], `boyut ${v}`);
+  // Depo: satır sayısı dönemin günlerine göre yetmeli; 10-50 satırda ana tablo boş ya da yarım çıkıyordu (1 Ocak 2027)
+  for (const bolge of ['tr', 'intl']) {
+    assert.deepEqual(tarifSorunlari({ senaryo: 'depo', bolge, boyut: 92 }), [{ kod: 'boyutMinDonem', alan: 'boyut', min: 93, gun: 31 }]);
+    assert.deepEqual(kod({ senaryo: 'depo', bolge, boyut: '93' }), []); assert.deepEqual(kod({ senaryo: 'depo', bolge, boyut: 30, bas: '2026-03-02', bit: '2026-03-08' }), []);
+    assert.deepEqual(kod({ senaryo: 'depo', bolge, boyut: 1000, bas: '2026-01-01', bit: '2026-12-31' }), ['boyutMinDonem']);
+    for (const b of ['kucuk', 'buyuk']) assert.deepEqual(kod({ senaryo: 'depo', bolge, boyut: b }), []);
+    for (const tohum of [1, 2026, 77]) { const r = uret({ senaryo: 'depo', bolge, boyut: 93, tohum, kirlilik: { duzey: 'yok' } }), n = r.tablolar.find(t => t.ad === 'toplama_gorevi').satirlar.length; assert.ok(n > 80 && n < 110, `${bolge} ${tohum}: ${n}`); }
+    const bos = uret({ senaryo: 'depo', bolge, boyut: 10, tohum: 1, kirlilik: { duzey: 'yok' } }); assert.doesNotMatch(JSON.stringify(bos.hedefler), /NaN|Infinity/);
+  }
   const max = anaSinir('eticaret');
   assert.ok(max >= 150000 && max * 5.5 <= SINIR.tarayici, `tarayıcı üst sınırı ${max}`);
   assert.deepEqual(kod({ senaryo: 'eticaret', boyut: 10000000 }), ['boyutMax']);

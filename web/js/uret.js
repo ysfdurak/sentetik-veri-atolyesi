@@ -109,6 +109,10 @@ export function tarifSorunlari(t = {}, { sinir = SINIR.tarayici } = {}) {
     if (tarih.bas > tarih.bit) out.push({ kod: 'donem', alan: 'bas' });
     else if (+tarih.bas.slice(0, 4) < MIN_YIL || +tarih.bit.slice(0, 4) > MAX_YIL) out.push({ kod: 'donemYil', alan: +tarih.bas.slice(0, 4) < MIN_YIL ? 'bas' : 'bit' });
     else if (tarih.bit < enKisaBitis(sen, tarih.bas)) out.push({ kod: 'donemKisa', alan: 'bit', senaryo: sen, enKisa: tn.enKisa, enAz: enKisaBitis(sen, tarih.bas) });
+    else if (tn.gunlukEnAz && !bosMu(t.boyut) && !tn.boyut[t.boyut] && !out.some(p => p.alan === 'boyut')) {
+      const gun = Math.round((Date.parse(tarih.bit) - Date.parse(tarih.bas)) / 864e5) + 1, min = tn.gunlukEnAz * gun;
+      if (tamSayi(t.boyut) < min) out.push({ kod: 'boyutMinDonem', alan: 'boyut', min, gun });
+    }
   }
   if (!bosMu(t.tohum)) { const n = tamSayi(t.tohum); if (!Number.isFinite(n) || n < 0 || n > TOHUM_UST) out.push({ kod: 'tohum', alan: 'tohum' }); }
   if (!bosMu(t.mevsim) && ![0, 1, 1.5].includes(Number(t.mevsim))) out.push({ kod: 'mevsim', alan: 'mevsim' });

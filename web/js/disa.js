@@ -102,10 +102,14 @@ export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) 
       const [ft, fc] = c.fk.split('.'); const F = tablolar.find(x => x.ad === ft); if (!F) continue;
       const fcol = F.sutunlar.find(x => x.ad === fc);
       const cons = `CONSTRAINT fk_${tad(t)}_${ad(c, dil)} FOREIGN KEY (${ad(c, dil)}) REFERENCES ${tad(F)} (${ad(fcol, dil)})`;
-      if (d === 'sqlite') cols.push('  ' + cons); else if (d !== 'bigquery') fkSonra.push(`ALTER TABLE ${tad(t)} ADD ${cons};`);
+      if (d === 'sqlite') cols.push('  ' + cons + ' DEFERRABLE INITIALLY DEFERRED'); else if (d !== 'bigquery') fkSonra.push(`ALTER TABLE ${tad(t)} ADD ${cons};`);
     }
     out.push(`CREATE TABLE ${tad(t)} (`, cols.join(',\n'), ');', '');
   }
+  // Kendi tablosuna bakan anahtar (personelin yöneticisi) 500 satırlık parçalarda sonraki parçada kalabilir: SQLite'ta
+  // anahtarlar işlem bitince denetlenir, yoksa PRAGMA foreign_keys = ON ile yükleme yarıda kalıyordu. SAVEPOINT açık bir işlemin içinde de çalışır (BEGIN hata verir).
+  const islem = d === 'sqlite' && !ham;
+  if (islem) out.push('SAVEPOINT veri;', '');
   for (const t of tablolar) {
     if (!t.satirlar.length) continue;
     const kol = t.sutunlar.map(c => ad(c, dil)).join(', ');
@@ -123,6 +127,7 @@ export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) 
   }
   if (fkSonra.length) out.push(`-- ${L('sql.fk')}`, ...fkSonra, '');
   if (d === 'oracle') out.push('COMMIT;');
+  if (islem) out.push('RELEASE veri;');
   return out.join('\n') + '\n';
 }
 

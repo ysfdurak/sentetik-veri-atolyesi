@@ -128,6 +128,14 @@ test('SQL: SQLite betiği gerçekten çalışır, yabancı anahtarlar tutar; alt
     for (const t of r.kirli.tablolar) assert.equal(ham.prepare(`SELECT COUNT(*) n FROM ${t.ad}_ham`).get().n, t.satirlar.length);
     for (const d of DIYALEKTLER) { const s = sql(r.tablolar, d); assert.ok(s.length > 1000); if (d === 'tsql') assert.match(s, /N'/); if (d === 'oracle') assert.match(s, /INSERT ALL/); }
   }
+  // 500 satırlık parçayı aşan boyut: yönetici sonraki parçada kalabilir (1 Ocak 2027)
+  for (const bolge of ['tr', 'intl']) for (const dil of ['tr', 'en']) {
+    const r = uret({ senaryo: 'ik', bolge, boyut: 'orta', kirlilik: { duzey: 'yok' } }), p = r.tablolar.find(t => t.ad === 'personel'), db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON'); db.exec(sql(r.tablolar, 'sqlite', { dil }));
+    const ic = new DatabaseSync(':memory:'); ic.exec('PRAGMA foreign_keys = ON; BEGIN;'); ic.exec(sql(r.tablolar, 'sqlite', { dil })); ic.exec('COMMIT;');   // açık işlemin içinde de yüklenir
+    assert.equal(ic.prepare(`SELECT COUNT(*) n FROM ${dil === 'en' ? p.en : p.ad}`).get().n, p.satirlar.length);
+    assert.ok(p.satirlar.length > 500); assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${dil === 'en' ? p.en : p.ad}`).get().n, p.satirlar.length, bolge);
+  }
   // depo verisinde örnek rapor (Sorgu Haritası örneğinin SQLite karşılığı) sonuç döndürür
   const r = uret({ senaryo: 'depo', boyut: 'kucuk', kirlilik: { duzey: 'yok' } });
   const db = new DatabaseSync(':memory:'); db.exec(sql(r.tablolar, 'sqlite'));

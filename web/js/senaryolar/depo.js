@@ -23,6 +23,7 @@ export const tanim = {
   donem: ['2026-10-01', '2026-10-31'],
   donemBoyut: { kucuk: ['2026-10-01', '2026-10-31'], orta: ['2026-08-01', '2026-10-31'], buyuk: ['2026-05-01', '2026-10-31'] },
   enKisa: { gun: 7 },
+  gunlukEnAz: 3, // özel boyutta gün başına satır: altında satırlar depo ve vardiyalara bölününce sıfıra yuvarlanıyor, tablo boş ya da yarım çıkıyordu
   ayarlar: [
     { id: 'verim', tur: 'sayi', varsayilan: 85, min: 30, max: 200, tr: 'Saatlik toplama, sabah vardiyası deneyimli personel (satır/saat)', en: 'Picks per hour, experienced staff on the morning shift' },
     { id: 'hata', tur: 'binde', varsayilan: 4, min: 0, max: 50, tr: 'Toplama hata oranı (binde)', en: 'Pick error rate (per mille)' },
@@ -241,12 +242,12 @@ function uret(ctx) {
   const agirlikliVerim = ayar.verim * vSay.reduce((a, n, i) => a + n * VARDIYALAR[i].verim, 0) / Math.max(1, tamam.length);
   // kadro doluluğu (S16, karar 1): yapılan satır / toplayıcı-saat, tam dolu toplayıcıya (hedefin %85'i) oranla
   const satirSaat = tamam.length / Math.max(1, topSaat), tamDolu = agirlikliVerim * 0.85, doluluk = satirSaat / tamDolu;
-  const yuzdeYaz = (x, dil) => dil === 'en' ? `${Math.round(x * 100)}%` : `%${Math.round(x * 100)}`;
+  const yuzdeYaz = (x, dil) => !Number.isFinite(x) ? '—' : dil === 'en' ? `${Math.round(x * 100)}%` : `%${Math.round(x * 100)}`;
   const acikVardiya = Object.entries(plan).filter(([, p]) => p.some(Boolean)).map(([k, p]) => `${k} ${p.filter(Boolean).length}`).join(', ');
   const hedefler = [
     { ad: { tr: 'Toplama satırı sayısı', en: 'Pick lines' }, hedef: N, gercek: gor.length, tur: 'sayi', tol: 0.05 },
     { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(agirlikliVerim * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[9].replace(' ', 'T') + 'Z') - Date.parse(x[8].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin yapılan satırların vardiya karmasıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz daha aşağı çeker', en: 'Target is the setting weighted by the shift mix of picked lines; staff in their learning period pull the average slightly lower' } },
-    { ad: { tr: 'Kadro doluluğu', en: 'Staff utilisation' }, hedef: DOLULUK.hedef, gercek: doluluk, tur: 'oran', tol: DOLULUK.tol, not: {
+    { ad: { tr: 'Kadro doluluğu', en: 'Staff utilisation' }, hedef: DOLULUK.hedef, gercek: tamam.length ? doluluk : null, tur: 'oran', tol: DOLULUK.tol, not: {
       tr: `Hedef aralığı ${yuzdeYaz(DOLULUK.hedef * (1 - DOLULUK.tol), 'tr')}–${Math.round(DOLULUK.hedef * (1 + DOLULUK.tol) * 100)}. Vardiyaya çağrılan toplayıcıların net 7,5 saatinde ${satirSaat.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat; tam dolu bir toplayıcı ≈ ${tamDolu.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat (hedefin %85'i), yani doluluk ${yuzdeYaz(doluluk, 'tr')}. Vardiya hacme göre açılır (sabah her zaman; günlük hacmi bir toplayıcının vardiyalık kapasitesinin ${yuzdeYaz(VARDIYA_ESIK, 'tr')}'inin altındaki vardiya açılmaz). Açık vardiya sayısı: ${acikVardiya}.${doluluk < DOLULUK.hedef * (1 - DOLULUK.tol) ? ' Hacim bu boyutta ve dönemde bir toplayıcıyı doldurmaya yetmiyor (açık her vardiyada en az bir toplayıcı çalışır).' : ''}`,
       en: `Target range ${yuzdeYaz(DOLULUK.hedef * (1 - DOLULUK.tol), 'en').replace('%', '')}–${yuzdeYaz(DOLULUK.hedef * (1 + DOLULUK.tol), 'en')}. Pickers called to a shift did ${satirSaat.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines per net hour (7.5 h); a fully loaded picker ≈ ${tamDolu.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines/hour (85% of target), so utilisation is ${yuzdeYaz(doluluk, 'en')}. Shifts open by volume (morning always; a shift whose daily volume is below ${yuzdeYaz(VARDIYA_ESIK, 'en')} of one picker's shift capacity does not open). Open shifts: ${acikVardiya}.${doluluk < DOLULUK.hedef * (1 - DOLULUK.tol) ? ' At this size and period the volume is too small to keep one picker busy (every open shift has at least one picker).' : ''}`
     } },

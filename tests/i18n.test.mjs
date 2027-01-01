@@ -28,7 +28,7 @@ test('i18n: HTML ve koddaki her anahtar katalogda', async () => {
     for (const m of s.matchAll(/\bL\('([\w.]+)'[,)]/g)) anahtar.add(m[1]);
   }
   // birleştirilerek kurulan anahtarlar: tarif doğrulamasının kodları ('v.' + kod), boyut, düzey, mevsim, sekme, eğilim notu
-  for (const k of ['bicim', 'senaryo', 'boyutMin', 'boyutMax', 'tarih', 'tohum', 'mevsim', 'ayar', 'kirlilik', 'tur', 'turBos', 'bicimBos', 'diyBos']) anahtar.add('v.' + k);
+  for (const k of ['bicim', 'senaryo', 'boyutMin', 'boyutMinDonem', 'boyutMax', 'tarih', 'tohum', 'mevsim', 'ayar', 'kirlilik', 'tur', 'turBos', 'bicimBos', 'diyBos']) anahtar.add('v.' + k);
   for (const k of ['kucuk', 'orta', 'buyuk', 'ozel']) anahtar.add('boyut.' + k);
   for (const k of ['yok', 'hafif', 'orta', 'agir']) anahtar.add('kir.' + k);
   for (const k of ['0', '1', '1.5']) anahtar.add('mevsim.' + k);

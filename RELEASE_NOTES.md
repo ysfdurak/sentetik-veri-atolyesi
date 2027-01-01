@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## Yayınlanmadı
+
+- **SQLite betiği yabancı anahtar denetimi açıkken de yüklenir.** Orta ve büyük İK verisinde yönetici sonraki parçada kaldığı için `PRAGMA foreign_keys = ON` ile yükleme yarıda kalıyordu. Satırlar değişmedi.
+- **Depo senaryosunda özel boyut döneme göre en az satır ister** (gün başına 3). 10-50 satır istenince ana tablo boş ya da yarım çıkıyor, doluluk "%NaN" yazıyordu.
+- **MCP:** önizlemede yanlış yazılan tablo adı sessizce ana tabloyu göstermez, geçerli adları söyler. Aynı klasöre aynı anda gelen çağrılardan yalnız biri yazar.
+- **English.** The SQLite script now loads with foreign keys on; the warehouse scenario asks for at least 3 rows per day; the MCP preview rejects an unknown table name and parallel calls no longer share one folder.
+
 ## 0.8.0 · 24 Aralık 2026 (depo verisi sahaya yaklaştı)
 
 **Aynı tohum bu sürümde depo senaryosunda farklı görev satırları verir** (iki bölgede de). Kadro (`depo`, `personel`, `verim_hedefi`), e-ticaret verisi ve 2027'den önce başlayan İK verisi değişmez.

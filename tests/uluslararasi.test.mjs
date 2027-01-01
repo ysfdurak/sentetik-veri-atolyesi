@@ -30,6 +30,8 @@ const TR_HARF = /[ğĞıİşŞ]/; // Türkçeye özgü harfler (ç, ö, ü Alman
 // 05e2283d7156aa43, d9b06d29f8de1975.
 // 0.7.0: e-ticaret anlık görüntüleri bilinçli olarak yenilendi (kargo süresi resmî ortalamaya çekildi: 73 → 46 saat). Eski değerler git geçmişinde.
 // 0.8.0: depo anlık görüntüleri bilinçli olarak yenilendi (mola, urun_kodu, koridor sırası); kadronun değişmediği hdk-personel.test.mjs'te.
+// 1 Ocak 2027: SQLite betiği ertelenmiş anahtar ve BEGIN/COMMIT ile yazılıyor; satırlar değişmedi, yalnız bu ek geri alınıp karşılaştırılır.
+const ertelemesiz = s => s.replaceAll(' DEFERRABLE INITIALLY DEFERRED', '').replace('\nBEGIN;\n\n', '\n').replace(/COMMIT;\n$/, '');
 const ONCE = {
   'eticaret|1500|1|tr': 'c011be4275025f01', 'eticaret|1500|1|en': '76fa3301109e7bff', 'eticaret|1500|2026|tr': 'ed6237611b3dabea', 'eticaret|1500|2026|en': '723801e2b9a03d6c',
   'eticaret|kucuk|1|tr': 'af68979aae682b84', 'eticaret|kucuk|1|en': '1ccb7b9d86edb4af', 'eticaret|kucuk|2026|tr': 'ed284c74fc32f4f1', 'eticaret|kucuk|2026|en': '95f6596b94226bc8',
@@ -48,7 +50,7 @@ test('Türkiye bölgesi: aynı tohumla 0.3.0 ile bayt bayt aynı veri (temiz, ki
         JSON.stringify(r.hedefler), JSON.stringify(r.kontrol.map(x => [x.ad, x.ihlal]))];
       const opt = { ayirici: dil === 'en' ? ',' : ';', ondalik: dil === 'en' ? 'nokta' : 'virgul', dil };
       for (const x of [...r.tablolar, ...r.kirli.tablolar]) p.push(csv(x, opt), json(x, dil));
-      for (const d of ['sqlite', 'tsql']) p.push(sql(r.tablolar, d, { dil }), sql(r.kirli.tablolar, d, { dil, ham: true }));
+      for (const d of ['sqlite', 'tsql']) p.push(ertelemesiz(sql(r.tablolar, d, { dil })), sql(r.kirli.tablolar, d, { dil, ham: true }));
       p.push(anahtarCsv(r.kirli, opt));
       assert.equal(createHash('sha256').update(p.join('\u0000')).digest('hex').slice(0, 16), beklenen, `${k} bölge ${bolge}`);
     }

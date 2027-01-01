@@ -105,7 +105,7 @@ function sorunMetni(p, senaryo = S.senaryo) {
   if (p.kod === 'donemKisa') return L('v.donemKisa.' + p.senaryo, { enAz: p.enAz });
   if (p.kod === 'tarih') return L('v.tarih', { alan: L(p.alan === 'bas' ? 'ay.bas' : 'ay.bit') });
   if (p.kod === 'ayar') { const a = tn.ayarlar.find(x => x.id === p.ayar); return L('v.ayar', { ad: a ? a[S.lang] : p.ayar, min: sayi(p.min), max: sayi(p.max) }); }
-  return L('v.' + p.kod, { deger: p.deger, max: sayi(p.max), ana: tn.ana[S.lang] });
+  return L('v.' + p.kod, { deger: p.deger, min: sayi(p.min), gun: sayi(p.gun), max: sayi(p.max), ana: tn.ana[S.lang] });
 }
 const ALAN = { boyut: 'ozelSayi', bas: 'bas', bit: 'bit', tohum: 'tohum' };
 function alanIsaretle(sorunlar) {

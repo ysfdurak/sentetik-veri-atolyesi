@@ -30,6 +30,7 @@ export const tanim = {
   donem: ['2026-10-01', '2026-10-31'],
   donemBoyut: { kucuk: ['2026-10-01', '2026-10-31'], orta: ['2026-08-01', '2026-10-31'], buyuk: ['2026-05-01', '2026-10-31'] },
   enKisa: { gun: 7 },
+  gunlukEnAz: 3, // depo.js'teki kural
   ayarlar: [
     { id: 'verim', tur: 'sayi', varsayilan: 85, min: 30, max: 200, tr: 'Saatlik toplama, sabah vardiyası deneyimli personel (satır/saat)', en: 'Picks per hour, experienced staff on the morning shift' },
     { id: 'hata', tur: 'binde', varsayilan: 4, min: 0, max: 50, tr: 'Toplama hata oranı (binde)', en: 'Pick error rate (per mille)' },
@@ -225,13 +226,13 @@ function uret(ctx) {
   const vSay = [0, 0, 0]; for (const x of tamam) vSay[VAR.findIndex(v => v.kod === x[3])]++;
   const agirlikliVerim = ayar.verim * vSay.reduce((a, n, i) => a + n * VAR[i].verim, 0) / Math.max(1, tamam.length);
   const satirSaat = tamam.length / Math.max(1, topSaat), tamDolu = agirlikliVerim * 0.85, doluluk = satirSaat / tamDolu;
-  const yz = (x, dil) => dil === 'en' ? `${Math.round(x * 100)}%` : `%${Math.round(x * 100)}`;
+  const yz = (x, dil) => !Number.isFinite(x) ? '—' : dil === 'en' ? `${Math.round(x * 100)}%` : `%${Math.round(x * 100)}`;
   const acikVardiya = Object.entries(plan).filter(([, p]) => p.some(Boolean)).map(([k, p]) => `${k} ${p.filter(Boolean).length}`).join(', ');
   const alt = DOLULUK.hedef * (1 - DOLULUK.tol), ust = DOLULUK.hedef * (1 + DOLULUK.tol);
   const hedefler = [
     { ad: { tr: 'Toplama satırı sayısı', en: 'Pick lines' }, hedef: N, gercek: gor.length, tur: 'sayi', tol: 0.05 },
     { ad: { tr: 'Saatlik toplama (yapılan satır / görev süresi)', en: 'Picks per busy hour' }, hedef: Math.round(agirlikliVerim * 10) / 10, gercek: tamam.length / Math.max(1, tamam.reduce((a, x) => a + (Date.parse(x[10].replace(' ', 'T') + 'Z') - Date.parse(x[9].replace(' ', 'T') + 'Z')) / 3600000, 0)), tur: 'sayi', tol: 0.15, not: { tr: 'Hedef, ayardaki verimin yapılan satırların vardiya karmasıyla ağırlıklandırılmış hâlidir; öğrenme dönemindeki personel ortalamayı biraz aşağı çeker', en: 'Target is the setting weighted by the shift mix of picked lines; staff in their learning period pull the average slightly lower' } },
-    { ad: { tr: 'Kadro doluluğu', en: 'Staff utilisation' }, hedef: DOLULUK.hedef, gercek: doluluk, tur: 'oran', tol: DOLULUK.tol, not: {
+    { ad: { tr: 'Kadro doluluğu', en: 'Staff utilisation' }, hedef: DOLULUK.hedef, gercek: tamam.length ? doluluk : null, tur: 'oran', tol: DOLULUK.tol, not: {
       tr: `Hedef aralığı ${yz(alt, 'tr')}–${Math.round(ust * 100)}. Vardiyaya çağrılan toplayıcıların net ${NET_SAAT.toLocaleString('tr-TR')} saatinde ${satirSaat.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat; tam dolu bir toplayıcı ≈ ${tamDolu.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} satır/saat (hedefin %85'i), yani doluluk ${yz(doluluk, 'tr')}. Vardiya hacme göre açılır (sabah her zaman; açık günlerdeki hacmi bir toplayıcının vardiyalık kapasitesinin ${yz(VARDIYA_ESIK, 'tr')}'inin altındaki vardiya açılmaz). Açık vardiya sayısı: ${acikVardiya}.${doluluk < alt ? ' Küçük depolarda hacim bir toplayıcıyı doldurmaya yetmiyor (açık her vardiyada en az bir toplayıcı çalışır).' : ''}`,
       en: `Target range ${Math.round(alt * 100)}–${yz(ust, 'en')}. Pickers called to a shift did ${satirSaat.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines per net hour (${NET_SAAT} h); a fully loaded picker ≈ ${tamDolu.toLocaleString('en-US', { maximumFractionDigits: 1 })} lines/hour (85% of target), so utilisation is ${yz(doluluk, 'en')}. Shifts open by volume (morning always; a shift whose volume on open days is below ${yz(VARDIYA_ESIK, 'en')} of one picker's shift capacity does not open). Open shifts: ${acikVardiya}.${doluluk < alt ? ' In the small warehouses the volume is too small to keep one picker busy (every open shift has at least one picker).' : ''}`
     } },

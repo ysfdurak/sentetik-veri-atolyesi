@@ -38,6 +38,16 @@ test('MCP: listele, önizle, üret, sözlük; korumalar; web ile aynı çıktı'
     const tarif = JSON.parse(await readFile(path.join(hedef, 'tarif.json'), 'utf8'));
     const web = uret(tarif);
     assert.equal(await readFile(path.join(hedef, 'temiz', 'csv', 'siparis.csv'), 'utf8'), csv(web.tablolar.find(t => t.ad === 'siparis')));
+    // yanlış yazılan tablo adı sessizce ana tabloya dönmez (1 Ocak 2027)
+    const yanlis = await call('veri_onizle', { senaryo: 'ik', boyut: 20, tablo: 'personal' });
+    assert.ok(yanlis.err && /Tablo bulunamadı.*personal.*personel/.test(yanlis.text), yanlis.text);
+    for (const x of [{ tablo: 'employee', dil: 'en' }, { tablo: 'personel' }, {}]) { const y = await call('veri_onizle', { senaryo: 'ik', boyut: 20, ...x }); assert.ok(!y.err, y.text); }
+    // depo: döneme göre en az satır
+    const az = await call('veri_onizle', { senaryo: 'depo', boyut: 20 }); assert.ok(az.err && /boyut ≥ 93 \(31 günlük/.test(az.text), az.text);
+    // aynı hedefe eş zamanlı çağrılardan yalnız biri yazar
+    const ayni = path.join(dir, 'ayni'), es = await Promise.all(Array.from({ length: 8 }, (_, tohum) => call('veri_uret', { senaryo: 'ik', boyut: 20, tohum, hedef: ayni, bicimler: ['csv'] })));
+    assert.equal(es.filter(x => !x.err).length, 1); assert.ok(es.filter(x => x.err).every(x => /Hedef zaten var/.test(x.text)));
+    assert.ok(es.find(x => !x.err).text.includes(`tohum ${JSON.parse(await readFile(path.join(ayni, 'tarif.json'), 'utf8')).tohum}`));
     // üzerine yazma yok, izinli klasör dışı yok, dönem sınırı
     const again = await call('veri_uret', { senaryo: 'eticaret', boyut: 800, hedef });
     assert.ok(again.err && /üzerine yazılmaz/.test(again.text));

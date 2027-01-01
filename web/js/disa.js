@@ -107,9 +107,9 @@ export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) 
     out.push(`CREATE TABLE ${tad(t)} (`, cols.join(',\n'), ');', '');
   }
   // Kendi tablosuna bakan anahtar (personelin yöneticisi) 500 satırlık parçalarda sonraki parçada kalabilir: SQLite'ta
-  // anahtarlar işlem bitince denetlenir, yoksa PRAGMA foreign_keys = ON ile yükleme yarıda kalıyordu.
+  // anahtarlar işlem bitince denetlenir, yoksa PRAGMA foreign_keys = ON ile yükleme yarıda kalıyordu. SAVEPOINT açık bir işlemin içinde de çalışır (BEGIN hata verir).
   const islem = d === 'sqlite' && !ham;
-  if (islem) out.push('BEGIN;', '');
+  if (islem) out.push('SAVEPOINT veri;', '');
   for (const t of tablolar) {
     if (!t.satirlar.length) continue;
     const kol = t.sutunlar.map(c => ad(c, dil)).join(', ');
@@ -126,7 +126,8 @@ export function sql(tablolar, d, { dil = 'tr', ham = false, baslik = '' } = {}) 
     out.push('');
   }
   if (fkSonra.length) out.push(`-- ${L('sql.fk')}`, ...fkSonra, '');
-  if (d === 'oracle' || islem) out.push('COMMIT;');
+  if (d === 'oracle') out.push('COMMIT;');
+  if (islem) out.push('RELEASE veri;');
   return out.join('\n') + '\n';
 }
 

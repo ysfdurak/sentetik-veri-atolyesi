@@ -132,6 +132,8 @@ test('SQL: SQLite betiği gerçekten çalışır, yabancı anahtarlar tutar; alt
   for (const bolge of ['tr', 'intl']) for (const dil of ['tr', 'en']) {
     const r = uret({ senaryo: 'ik', bolge, boyut: 'orta', kirlilik: { duzey: 'yok' } }), p = r.tablolar.find(t => t.ad === 'personel'), db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON'); db.exec(sql(r.tablolar, 'sqlite', { dil }));
+    const ic = new DatabaseSync(':memory:'); ic.exec('PRAGMA foreign_keys = ON; BEGIN;'); ic.exec(sql(r.tablolar, 'sqlite', { dil })); ic.exec('COMMIT;');   // açık işlemin içinde de yüklenir
+    assert.equal(ic.prepare(`SELECT COUNT(*) n FROM ${dil === 'en' ? p.en : p.ad}`).get().n, p.satirlar.length);
     assert.ok(p.satirlar.length > 500); assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${dil === 'en' ? p.en : p.ad}`).get().n, p.satirlar.length, bolge);
   }
   // depo verisinde örnek rapor (Sorgu Haritası örneğinin SQLite karşılığı) sonuç döndürür
